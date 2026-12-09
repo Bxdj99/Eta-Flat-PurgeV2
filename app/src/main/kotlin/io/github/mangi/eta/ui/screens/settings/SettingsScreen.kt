@@ -1,28 +1,16 @@
 package io.github.mangi.eta.ui.screens.settings
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ComponentName
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.net.Uri
-import android.os.Environment
-import android.provider.MediaStore
 import android.provider.Settings
 import android.widget.Toast
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -41,27 +29,20 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BrightnessHigh
-import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.ImportContacts
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.JoinLeft
 import androidx.compose.material.icons.rounded.Language
@@ -78,7 +59,6 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SportsBar
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.SwipeUp
-import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Tune
@@ -93,11 +73,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -106,8 +83,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.accessibility.AccessibilityProtectionClient
@@ -115,7 +90,6 @@ import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.voice.AssistantRoleHelper
 import io.github.mangi.eta.config.PowerAssistantTarget
 import io.github.mangi.eta.config.Prefs
-import io.github.mangi.eta.core.CrashReportStore
 import io.github.mangi.eta.data.model.ExternalLinkConfirmMode
 import io.github.mangi.eta.data.model.ExternalLinkPreferences
 import io.github.mangi.eta.data.model.ReasoningEffort
@@ -123,17 +97,11 @@ import io.github.mangi.eta.data.model.enabledModel
 import io.github.mangi.eta.data.provider.BuiltinProviders
 import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
-import io.github.mangi.eta.data.update.AppLatestRelease
-import io.github.mangi.eta.data.update.AppUpdateChecker
-import io.github.mangi.eta.data.update.AppUpdateManager
-import io.github.mangi.eta.data.update.EtaFlatLinks
-import io.github.mangi.eta.data.update.ManualUpdateCheckResult
 import io.github.mangi.eta.ui.state.EnhancementSettingsHistory
 import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.LanguagePreference
 import io.github.mangi.eta.ui.components.ScaffoldPage
 import io.github.mangi.eta.ui.components.chat.shell.ChatShellMode
-import io.github.mangi.eta.ui.components.chat.shell.FlatCircleIconButton
 import io.github.mangi.eta.ui.components.chat.shell.LocalChatShellMode
 import io.github.mangi.eta.ui.components.chat.shell.rememberFlatChatPalette
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
@@ -143,13 +111,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.SecurityStatus
@@ -209,7 +174,6 @@ private fun matchesSettingsQuery(query: String, texts: List<String?>): Boolean {
 private fun SettingsIcon(
     icon: ImageVector,
     enabled: Boolean = true,
-    showBadge: Boolean = false,
 ) {
     Box(
         modifier = Modifier.padding(end = 8.dp),
@@ -225,15 +189,6 @@ private fun SettingsIcon(
                 MiuixTheme.colorScheme.disabledOnSecondaryVariant
             },
         )
-        if (showBadge) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(MiuixTheme.colorScheme.error, CircleShape),
-            )
-        }
     }
 }
 
@@ -277,67 +232,6 @@ private fun SettingsPageContent(
     val accessibilityGranted = systemStatus.accessibilityGranted
     val accessibilityProtectionEnabled = systemStatus.accessibilityProtectionEnabled
     var accessibilityProtectionPending by remember { mutableStateOf(false) }
-
-    // 关于组：版本信息、双网盘更新检查、反馈通道、交流群与赞赏支持。
-    val appVersionName = BuildConfig.VERSION_NAME
-    val appVersionSummary = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-    val openUrl: (String) -> Unit = { url ->
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        }.onFailure {
-            Toast.makeText(
-                context.applicationContext,
-                context.getString(R.string.about_open_url_failed),
-                Toast.LENGTH_SHORT,
-            ).show()
-        }
-    }
-    val copyToClipboard: (String, String, String) -> Unit = { label, text, toastMsg ->
-        context.getSystemService(ClipboardManager::class.java)
-            ?.setPrimaryClip(ClipData.newPlainText(label, text))
-        Toast.makeText(context.applicationContext, toastMsg, Toast.LENGTH_SHORT).show()
-    }
-    AppUpdateManager.init(context)
-    val updateBadgeState by AppUpdateManager.stateFlow.collectAsStateWithLifecycle()
-    val checkingUpdate = updateBadgeState.isChecking
-    var availableUpdate by remember { mutableStateOf<AppLatestRelease?>(null) }
-    var retainedUpdate by remember { mutableStateOf<AppLatestRelease?>(null) }
-    if (availableUpdate != null) retainedUpdate = availableUpdate
-    var showFeedbackDialog by remember { mutableStateOf(false) }
-    var showCommunityDialog by remember { mutableStateOf(false) }
-    var showDonateDialog by remember { mutableStateOf(false) }
-    val checkForUpdate: () -> Unit = {
-        val cachedRelease = updateBadgeState.availableRelease
-        if (cachedRelease != null && AppUpdateChecker.isNewer(
-                release = cachedRelease,
-                currentVersionName = appVersionName,
-                currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
-            )
-        ) {
-            availableUpdate = cachedRelease
-        } else if (!checkingUpdate) {
-            coroutineScope.launch {
-                when (
-                    val result = AppUpdateManager.checkManually(
-                        currentVersionName = appVersionName,
-                        currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
-                    )
-                ) {
-                    is ManualUpdateCheckResult.Available -> availableUpdate = result.release
-                    ManualUpdateCheckResult.UpToDate -> Toast.makeText(
-                        context.applicationContext,
-                        context.getString(R.string.ui_update_already_latest),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                    ManualUpdateCheckResult.Failed -> Toast.makeText(
-                        context.applicationContext,
-                        context.getString(R.string.ui_update_check_failed),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-            }
-        }
-    }
 
     // Provider / Model 选中状态展示
     val initialProviders = remember { ProviderRepository.cachedProviders() }
@@ -582,269 +476,6 @@ private fun SettingsPageContent(
     val flatPalette = rememberFlatChatPalette()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val flatListState = rememberLazyListState()
-    val flatScope = rememberCoroutineScope()
-
-    val updateOverlay: @Composable () -> Unit = {
-        val overlayBackdrop = currentGlassOverlayBackdrop()
-        val activeUpdate = availableUpdate ?: retainedUpdate
-        GlassDialog(
-            show = availableUpdate != null,
-            backdrop = overlayBackdrop,
-            title = stringResource(R.string.ui_update_available_title),
-            summary = activeUpdate?.let { update ->
-                val baseMsg = stringResource(R.string.ui_update_available_message, update.version, appVersionName)
-                if (update.changelog.isNotBlank()) "$baseMsg\n\n${update.changelog}" else baseMsg
-            },
-            onDismissRequest = { availableUpdate = null },
-            onDismissFinished = { if (availableUpdate == null) retainedUpdate = null },
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TextButton(
-                    text = stringResource(R.string.about_update_quark),
-                    onClick = {
-                        val target = activeUpdate ?: return@TextButton
-                        availableUpdate = null
-                        if (target.quarkPasscode.isNotBlank()) {
-                            copyToClipboard(
-                                "Quark Passcode",
-                                target.quarkPasscode,
-                                context.getString(R.string.about_update_passcode_copied, target.quarkPasscode),
-                            )
-                        }
-                        openUrl(target.quarkUrl)
-                    },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                val baiduCode = activeUpdate?.baiduPasscode?.takeIf { it.isNotBlank() }
-                TextButton(
-                    text = if (baiduCode != null) {
-                        stringResource(R.string.about_update_baidu_passcode, baiduCode)
-                    } else {
-                        stringResource(R.string.about_update_baidu)
-                    },
-                    onClick = {
-                        val target = activeUpdate ?: return@TextButton
-                        availableUpdate = null
-                        if (target.baiduPasscode.isNotBlank()) {
-                            copyToClipboard(
-                                "Baidu Passcode",
-                                target.baiduPasscode,
-                                context.getString(R.string.about_update_passcode_copied, target.baiduPasscode),
-                            )
-                        }
-                        openUrl(target.baiduUrl)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextButton(
-                        text = stringResource(R.string.about_update_github_fallback),
-                        onClick = {
-                            val target = activeUpdate ?: return@TextButton
-                            availableUpdate = null
-                            openUrl(target.url)
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        text = stringResource(R.string.about_update_dismiss_version),
-                        onClick = {
-                            activeUpdate?.let(AppUpdateManager::dismissUpdate)
-                            availableUpdate = null
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-
-        GlassDialog(
-            show = showFeedbackDialog,
-            backdrop = overlayBackdrop,
-            title = stringResource(R.string.ui_about_feedback_title),
-            summary = stringResource(R.string.about_feedback_dialog_summary),
-            onDismissRequest = { showFeedbackDialog = false },
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TextButton(
-                    text = stringResource(R.string.about_feedback_txc),
-                    onClick = {
-                        showFeedbackDialog = false
-                        openUrl(EtaFlatLinks.FEEDBACK_FORM_URL)
-                    },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextButton(
-                    text = stringResource(R.string.about_feedback_github),
-                    onClick = {
-                        showFeedbackDialog = false
-                        openUrl(EtaFlatLinks.ISSUES_URL)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextButton(
-                        text = stringResource(R.string.about_feedback_copy_diag),
-                        onClick = {
-                            copyToClipboard(
-                                "Eta Flat Diagnostics",
-                                CrashReportStore.buildDiagnosticBundleText(context),
-                                context.getString(R.string.about_feedback_diag_copied),
-                            )
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        text = stringResource(R.string.about_feedback_share_diag),
-                        onClick = {
-                            val shareIntent = CrashReportStore.createShareDiagnosticIntent(context)
-                            if (shareIntent != null) {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent.createChooser(
-                                            shareIntent,
-                                            context.getString(R.string.about_feedback_share_diag),
-                                        ),
-                                    )
-                                }.onFailure {
-                                    Toast.makeText(
-                                        context.applicationContext,
-                                        context.getString(R.string.crash_share_failed),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                }
-                            } else {
-                                Toast.makeText(
-                                    context.applicationContext,
-                                    context.getString(R.string.crash_share_failed),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                TextButton(
-                    text = stringResource(R.string.action_cancel),
-                    onClick = { showFeedbackDialog = false },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-
-        GlassDialog(
-            show = showCommunityDialog,
-            backdrop = overlayBackdrop,
-            title = "${stringResource(R.string.about_community_title)} · ${EtaFlatLinks.QQ_GROUP_NAME}",
-            summary = stringResource(R.string.about_community_dialog_summary),
-            onDismissRequest = { showCommunityDialog = false },
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TextButton(
-                    text = stringResource(R.string.about_community_open_link),
-                    onClick = {
-                        showCommunityDialog = false
-                        openUrl(EtaFlatLinks.QQ_GROUP_JOIN_URL)
-                    },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextButton(
-                    text = stringResource(R.string.about_community_copy_number),
-                    onClick = {
-                        copyToClipboard(
-                            "QQ Group",
-                            EtaFlatLinks.QQ_GROUP_NUMBER,
-                            context.getString(R.string.about_community_copied),
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextButton(
-                    text = stringResource(R.string.action_cancel),
-                    onClick = { showCommunityDialog = false },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-
-        GlassDialog(
-            show = showDonateDialog,
-            backdrop = overlayBackdrop,
-            title = stringResource(R.string.about_donate_title),
-            summary = stringResource(R.string.about_donate_message),
-            onDismissRequest = { showDonateDialog = false },
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(216.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White)
-                        .border(0.5.dp, Color(0xFFE5E7EB), RoundedCornerShape(18.dp))
-                        .padding(10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_donate_qr),
-                        contentDescription = stringResource(R.string.about_donate_title),
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextButton(
-                        text = stringResource(R.string.action_cancel),
-                        onClick = { showDonateDialog = false },
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        text = stringResource(R.string.about_donate_save_qr),
-                        onClick = {
-                            coroutineScope.launch {
-                                val saved = withContext(Dispatchers.IO) {
-                                    saveDonateQrToGallery(context.applicationContext)
-                                }
-                                Toast.makeText(
-                                    context.applicationContext,
-                                    context.getString(
-                                        if (saved) R.string.about_donate_saved else R.string.about_donate_save_failed,
-                                    ),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
-                        },
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-    }
 
     val modelProviderTitle = stringResource(R.string.ui_model_provider_e8c7f5)
     val thinkingTitle = stringResource(R.string.ui_deep_thinking_enabled_by_default_c032d6)
@@ -886,18 +517,6 @@ private fun SettingsPageContent(
     val accessibilityToolsTitle = stringResource(R.string.ui_accessibility_enhancement_tools_8fd257)
     val enforceAccessibilityTitle = stringResource(R.string.ui_enforce_accessibility_55e838)
     val capabilityEnhancementsTitle = stringResource(R.string.capability_enhancements)
-    val aboutVersionTitle = stringResource(R.string.ui_about_version_title)
-    val aboutUpdateTitle = stringResource(R.string.ui_about_update_title)
-    val aboutUpdateChecking = stringResource(R.string.ui_about_update_checking)
-    val aboutFeedbackTitle = stringResource(R.string.ui_about_feedback_title)
-    val aboutGithubTitle = stringResource(R.string.about_github_star_title)
-    val aboutGithubHint = stringResource(R.string.about_github_star_hint)
-    val aboutUpstreamTitle = stringResource(R.string.about_upstream_title)
-    val aboutUpstreamSummary = stringResource(R.string.about_upstream_summary)
-    val aboutCommunityTitle = stringResource(R.string.about_community_title)
-    val aboutCommunitySummary = stringResource(R.string.about_community_summary)
-    val aboutDonateTitle = stringResource(R.string.about_donate_title)
-    val aboutDonateSummary = stringResource(R.string.about_donate_summary)
 
     val allSections = buildList {
         add(
@@ -1303,73 +922,23 @@ private fun SettingsPageContent(
         )
         add(
             SettingsSectionSpec(
-                key = "section_about",
-                title = stringResource(R.string.ui_about_bed172),
+                key = "section_purge",
+                title = stringResource(R.string.purge_section_title),
                 rows = listOf(
-                    SettingsRowSpec(listOf(aboutVersionTitle, appVersionSummary)) {
-                        BasicComponent(
-                            title = aboutVersionTitle,
-                            summary = appVersionSummary,
-                            startAction = { SettingsIcon(Icons.Rounded.Info) },
+                    SettingsRowSpec(listOf("Purge 面板", "提示词注入", "内嵌体检")) {
+                        ArrowPreference(
+                            title = stringResource(R.string.purge_entry_title),
+                            summary = stringResource(R.string.purge_entry_summary),
+                            startAction = { SettingsIcon(Icons.Rounded.Tune) },
+                            onClick = { onNavigate(AppRoute.PurgePanel) },
                         )
                     },
-                    SettingsRowSpec(listOf(aboutUpdateTitle, aboutUpdateChecking)) {
-                        val badgeRelease = updateBadgeState.availableRelease
+                    SettingsRowSpec(listOf("All In", "内嵌网关", "代理面板")) {
                         ArrowPreference(
-                            title = aboutUpdateTitle,
-                            summary = when {
-                                checkingUpdate -> aboutUpdateChecking
-                                badgeRelease != null -> stringResource(R.string.ui_update_badge_new_version, badgeRelease.version)
-                                else -> null
-                            },
-                            startAction = {
-                                SettingsIcon(
-                                    icon = Icons.Rounded.SystemUpdate,
-                                    enabled = !checkingUpdate,
-                                    showBadge = updateBadgeState.showBadge,
-                                )
-                            },
-                            enabled = !checkingUpdate,
-                            onClick = checkForUpdate,
-                        )
-                    },
-                    SettingsRowSpec(listOf(aboutFeedbackTitle, "GitHub", "兔小巢", "日志", "反馈")) {
-                        ArrowPreference(
-                            title = aboutFeedbackTitle,
-                            startAction = { SettingsIcon(Icons.Rounded.BugReport) },
-                            onClick = { showFeedbackDialog = true },
-                        )
-                    },
-                    SettingsRowSpec(listOf(aboutCommunityTitle, aboutCommunitySummary, EtaFlatLinks.QQ_GROUP_NUMBER)) {
-                        ArrowPreference(
-                            title = aboutCommunityTitle,
-                            summary = aboutCommunitySummary,
-                            startAction = { SettingsIcon(Icons.Rounded.Group) },
-                            onClick = { showCommunityDialog = true },
-                        )
-                    },
-                    SettingsRowSpec(listOf(aboutGithubTitle, aboutGithubHint)) {
-                        ArrowPreference(
-                            title = aboutGithubTitle,
-                            summary = aboutGithubHint,
-                            startAction = { SettingsIcon(Icons.Rounded.Code) },
-                            onClick = { openUrl(EtaFlatLinks.REPO_URL) },
-                        )
-                    },
-                    SettingsRowSpec(listOf(aboutUpstreamTitle, aboutUpstreamSummary)) {
-                        ArrowPreference(
-                            title = aboutUpstreamTitle,
-                            summary = aboutUpstreamSummary,
-                            startAction = { SettingsIcon(Icons.Rounded.AutoAwesome) },
-                            onClick = { openUrl(EtaFlatLinks.UPSTREAM_REPO_URL) },
-                        )
-                    },
-                    SettingsRowSpec(listOf(aboutDonateTitle, aboutDonateSummary, "赞赏", "苏傩")) {
-                        ArrowPreference(
-                            title = aboutDonateTitle,
-                            summary = aboutDonateSummary,
-                            startAction = { SettingsIcon(Icons.Rounded.Favorite) },
-                            onClick = { showDonateDialog = true },
+                            title = "All In",
+                            summary = "内嵌网关与代理面板",
+                            startAction = { SettingsIcon(Icons.Rounded.AccountTree) },
+                            onClick = { io.github.mangi.eta.gateway.EmbeddedGateway.openPanel(context) },
                         )
                     },
                 ),
@@ -1438,29 +1007,6 @@ private fun SettingsPageContent(
                 FlatSettingsTopBar(
                     title = stringResource(R.string.ui_set_up_7debf9),
                     onBack = onBack,
-                    trailingButton = {
-                        FlatCircleIconButton(
-                            onClick = {
-                                searchQuery = ""
-                                flatScope.launch {
-                                    val count = flatListState.layoutInfo.totalItemsCount
-                                    if (count > 0) {
-                                        flatListState.animateScrollToItem(count - 1)
-                                    }
-                                }
-                            },
-                            size = 38.dp,
-                            contentDescription = stringResource(R.string.flat_settings_about_menu),
-                            palette = flatPalette,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = flatPalette.textPrimary,
-                            )
-                        }
-                    },
                 )
                 Box(
                     modifier = Modifier
@@ -1489,13 +1035,11 @@ private fun SettingsPageContent(
                     )
                 }
             }
-            updateOverlay()
         }
     } else {
         ScaffoldPage(
             title = stringResource(R.string.ui_set_up_7debf9),
             onBack = onBack,
-            overlay = updateOverlay,
             content = renderVisibleSections,
         )
     }
@@ -1592,29 +1136,3 @@ private fun isAgentAccessibilityEnabled(context: Context): Boolean {
     ).orEmpty()
     return enabledServices.split(':').any { it.equals(expected, ignoreCase = true) }
 }
-
-private fun saveDonateQrToGallery(context: Context): Boolean = runCatching {
-    val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.ic_donate_qr) ?: return false
-    val values = ContentValues().apply {
-        put(MediaStore.Images.Media.DISPLAY_NAME, "eta_flat_donate_qr.jpg")
-        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-        put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/EtaFlat")
-        put(MediaStore.Images.Media.IS_PENDING, 1)
-    }
-    val resolver = context.contentResolver
-    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
-    try {
-        resolver.openOutputStream(uri)?.use { out ->
-            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out))
-        } ?: return false
-        values.clear()
-        values.put(MediaStore.Images.Media.IS_PENDING, 0)
-        resolver.update(uri, values, null, null)
-        true
-    } catch (t: Throwable) {
-        resolver.delete(uri, null, null)
-        throw t
-    } finally {
-        bitmap.recycle()
-    }
-}.getOrDefault(false)

@@ -1,6 +1,11 @@
 package io.github.mangi.eta.ui.app
 
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import io.github.mangi.eta.purge.PurgeRuntime
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -108,6 +113,7 @@ internal fun AgentAppShell(
     isConversationPaneOpen: Boolean,
     onBack: () -> Unit,
     onOpenConversationPane: () -> Unit,
+    onOpenPurge: () -> Unit,
     onDismissConversationPane: () -> Unit,
     onSearchConversations: (String) -> Unit,
     onNewConversation: () -> Unit,
@@ -134,7 +140,6 @@ internal fun AgentAppShell(
     onHomeReasoningEffortChange: (ReasoningEffort) -> Unit = {},
     isHomeStreaming: Boolean = false,
     hasPermissionAttention: Boolean = false,
-    hasUpdateAttention: Boolean = false,
     onHomeModelSelected: (String) -> Unit = {},
     onOpenCharacter: () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
@@ -191,6 +196,7 @@ internal fun AgentAppShell(
                         hasCustomHomeBackground = hasCustomHomeBg,
                         onBack = onBack,
                         onOpenConversationPane = onOpenConversationPane,
+                        onOpenPurge = onOpenPurge,
                         onNewConversation = onNewConversation,
                         onOpenTerminal = onOpenTerminal,
                         onOpenBrowser = onOpenBrowser,
@@ -259,7 +265,6 @@ internal fun AgentAppShell(
                 onOpenPermissions = onOpenPermissions,
                 activeModelLabel = homeModelPickerState?.selectedModel?.displayName,
                 hasPermissionAttention = hasPermissionAttention,
-                hasUpdateAttention = hasUpdateAttention,
             ) {
                 pageContent()
             }
@@ -289,6 +294,7 @@ private fun AgentTopBar(
     hasCustomHomeBackground: Boolean,
     onBack: () -> Unit,
     onOpenConversationPane: () -> Unit,
+    onOpenPurge: () -> Unit,
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
@@ -308,6 +314,7 @@ private fun AgentTopBar(
             FlatHomeTopBar(
                 isCurrentRoute = isCurrentRoute,
                 onOpenConversationPane = onOpenConversationPane,
+                        onOpenPurge = onOpenPurge,
                 onNewConversation = onNewConversation,
                 onOpenTerminal = onOpenTerminal,
                 onOpenBrowser = onOpenBrowser,
@@ -331,6 +338,7 @@ private fun AgentTopBar(
             hasCustomBackground = hasCustomHomeBackground,
             isCurrentRoute = isCurrentRoute,
             onOpenConversationPane = onOpenConversationPane,
+                        onOpenPurge = onOpenPurge,
             onNewConversation = onNewConversation,
             onOpenTerminal = onOpenTerminal,
             onOpenBrowser = onOpenBrowser,
@@ -364,6 +372,7 @@ private fun AgentTopBar(
 private fun FlatHomeTopBar(
     isCurrentRoute: Boolean,
     onOpenConversationPane: () -> Unit,
+    onOpenPurge: () -> Unit,
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
@@ -384,11 +393,10 @@ private fun FlatHomeTopBar(
                 .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FlatCircleIconButton(
+            SidebarPurgeButton(
                 onClick = onOpenConversationPane,
-                adaptToChatBackground = true,
-                contentDescription = stringResource(R.string.action_conversation_history),
-                palette = palette,
+                onLongClick = onOpenPurge,
+                background = palette.surfaceElevated,
             ) {
                 Icon(
                     imageVector = MiuixIcons.Glass.Sidebar,
@@ -423,6 +431,7 @@ private fun HomeTopBar(
     hasCustomBackground: Boolean = false,
     isCurrentRoute: Boolean,
     onOpenConversationPane: () -> Unit,
+    onOpenPurge: () -> Unit,
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
@@ -479,9 +488,10 @@ private fun HomeTopBar(
                 .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassIconButton(
+            SidebarPurgeButton(
                 onClick = onOpenConversationPane,
-                backdrop = buttonBackdrop,
+                onLongClick = onOpenPurge,
+                background = surfaceColor.copy(alpha = 0.45f),
             ) {
                 Icon(
                     imageVector = MiuixIcons.Glass.Sidebar,
@@ -666,6 +676,11 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.CharacterMemory -> stringResource(R.string.ui_misc_route_character_memory)
     is AppRoute.Permissions -> stringResource(R.string.route_permissions)
     is AppRoute.SystemEnhance -> stringResource(R.string.route_system_enhancements)
+    is AppRoute.PurgePanel -> stringResource(R.string.purge_panel_title)
+    is AppRoute.PurgeStatus -> stringResource(R.string.purge_status_title)
+    is AppRoute.PurgeScenes -> stringResource(R.string.purge_scenes_title)
+    is AppRoute.PurgeEditor -> "Purge 编辑"
+    is AppRoute.PurgeSceneEditor -> "Purge 编辑"
     is AppRoute.Settings -> stringResource(R.string.route_settings)
     is AppRoute.SpeechSettings -> stringResource(R.string.speech_settings_title)
     is AppRoute.SpeechRecognition -> stringResource(R.string.speech_recognition_title)
@@ -686,4 +701,25 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.ModelProviderDetail -> stringResource(R.string.route_provider_details)
     is AppRoute.ModelProviderNew -> stringResource(R.string.route_new_provider)
     null -> stringResource(R.string.app_name)
+}
+
+/** 原位置：点按侧栏，长按进入 Purge；面板开关关闭后保持普通点按行为。 */
+@Composable
+private fun SidebarPurgeButton(
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    background: Color,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier.size(44.dp).clip(CircleShape).background(background)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    if (PurgeRuntime.longPressEntryEnabled()) onLongClick()
+                },
+                onLongClickLabel = "Purge 面板",
+            ),
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }

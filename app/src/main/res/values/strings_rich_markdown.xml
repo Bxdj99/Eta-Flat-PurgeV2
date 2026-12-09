@@ -91,7 +91,6 @@
     <string name="flat_pane_search_open">Search conversations</string>
     <string name="flat_settings_search_hint">Search settings</string>
     <string name="flat_settings_search_empty">No matching settings</string>
-    <string name="flat_settings_about_menu">About and help</string>
     <string name="chat_bg_surface_transparent">No card</string>
     <string name="flat_reasoning_depth_title">Thinking depth</string>
     <string name="flat_reasoning_short_off">Off</string>

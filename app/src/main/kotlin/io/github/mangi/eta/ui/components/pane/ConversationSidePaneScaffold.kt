@@ -90,7 +90,6 @@ fun ConversationSidePaneScaffold(
     modifier: Modifier = Modifier,
     activeModelLabel: String? = null,
     hasPermissionAttention: Boolean = false,
-    hasUpdateAttention: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     // 直接观察当前场景生命周期状态本身，需在进入 CREATED/STOPPED 时仍能收到变更，故不使用 collectAsStateWithLifecycle。
@@ -229,7 +228,6 @@ fun ConversationSidePaneScaffold(
                         isRevealed = isRevealed,
                         activeModelLabel = activeModelLabel,
                         hasPermissionAttention = hasPermissionAttention,
-                        hasUpdateAttention = hasUpdateAttention,
                         onSearchChange = onSearchChange,
                         onNewConversation = onNewConversation,
                         onConversationSelected = onConversationSelected,

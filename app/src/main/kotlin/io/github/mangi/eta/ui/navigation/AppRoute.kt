@@ -81,6 +81,22 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object SystemEnhance : AppRoute
 
+    // ===== ETA-purge 内嵌版面板路由 =====
+    @Serializable
+    data object PurgePanel : AppRoute
+
+    @Serializable
+    data object PurgeStatus : AppRoute
+
+    @Serializable
+    data class PurgeEditor(val fileName: String) : AppRoute
+
+    @Serializable
+    data object PurgeScenes : AppRoute
+
+    @Serializable
+    data class PurgeSceneEditor(val fileName: String) : AppRoute
+
     @Serializable
     data object Settings : AppRoute
 

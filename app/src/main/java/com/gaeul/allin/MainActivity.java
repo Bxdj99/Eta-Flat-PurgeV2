@@ -78,7 +78,6 @@ public class MainActivity extends Activity {
                     ? (AccountTransferController.PendingExport)retained:null,exportName);
         applySystemBarsInternal(isSystemDark());
         GatewayPort.init(this);
-        AppUpdateManager.schedule(this);
 
         // 按用户上次的开关选择决定是否自动启动网关（默认开启）
         if (isGatewayEnabledPref()) {
@@ -338,12 +337,12 @@ public class MainActivity extends Activity {
                 if ("eta".equals(route)) {
                     try {
                         android.content.Intent i = getPackageManager()
-                                .getLaunchIntentForPackage("io.github.mangi.eta");
+                                .getLaunchIntentForPackage(etaPackage());
                         if (i != null) {
                             i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
                             startActivity(i);
                         } else {
-                            Toast.makeText(MainActivity.this, "没有找到 ETA（io.github.mangi.eta）",
+                            Toast.makeText(MainActivity.this, "没有找到 ETA（" + etaPackage() + "）",
                                     Toast.LENGTH_LONG).show();
                         }
                     } catch (Throwable t) {
@@ -495,7 +494,7 @@ public class MainActivity extends Activity {
     }
 
     /** ETA 的主 Activity（显式启动用） */
-    private static final String ETA_PKG = "io.github.mangi.eta";
+    private final String etaPackage() { return getPackageName(); }
     private static final String ETA_ACTIVITY = "io.github.mangi.eta.ui.MainActivity";
 
     /**
@@ -507,14 +506,14 @@ public class MainActivity extends Activity {
     private boolean launchEta() {
         android.content.Intent i = null;
         try {
-            i = getPackageManager().getLaunchIntentForPackage(ETA_PKG);
+            i = getPackageManager().getLaunchIntentForPackage(etaPackage());
         } catch (Throwable ignored) {
         }
         if (i == null) {
             try {
                 i = new android.content.Intent(android.content.Intent.ACTION_MAIN);
                 i.addCategory(android.content.Intent.CATEGORY_LAUNCHER);
-                i.setComponent(new android.content.ComponentName(ETA_PKG, ETA_ACTIVITY));
+                i.setComponent(new android.content.ComponentName(etaPackage(), ETA_ACTIVITY));
             } catch (Throwable ignored) {
             }
         }
@@ -532,13 +531,13 @@ public class MainActivity extends Activity {
     /** 检查已在清单声明可见的 ETA 启动界面。 */
     private boolean etaInstalled() {
         try {
-            if (getPackageManager().getLaunchIntentForPackage(ETA_PKG) != null) return true;
+            if (getPackageManager().getLaunchIntentForPackage(etaPackage()) != null) return true;
         } catch (Throwable ignored) {
         }
         try {
             android.content.Intent probe = new android.content.Intent(android.content.Intent.ACTION_MAIN);
             probe.addCategory(android.content.Intent.CATEGORY_LAUNCHER);
-            probe.setComponent(new android.content.ComponentName(ETA_PKG, ETA_ACTIVITY));
+            probe.setComponent(new android.content.ComponentName(etaPackage(), ETA_ACTIVITY));
             if (getPackageManager().resolveActivity(probe, 0) != null) return true;
         } catch (Throwable ignored) {
         }

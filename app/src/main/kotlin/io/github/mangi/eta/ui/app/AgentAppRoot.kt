@@ -46,10 +46,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.data.update.AppUpdateManager
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceLocationProvider
 import io.github.mangi.eta.agent.device.RootAccess
@@ -64,6 +62,11 @@ import kotlinx.coroutines.withContext
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.screens.settings.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.IncomingShareRequest
+import io.github.mangi.eta.ui.screens.purge.PurgeEditorScreen
+import io.github.mangi.eta.ui.screens.purge.PurgePanelScreen
+import io.github.mangi.eta.ui.screens.purge.PurgeSceneEditorScreen
+import io.github.mangi.eta.ui.screens.purge.PurgeScenesScreen
+import io.github.mangi.eta.ui.screens.purge.PurgeStatusScreen
 import io.github.mangi.eta.ui.screens.settings.SettingsScreen
 import io.github.mangi.eta.ui.components.ChatImagePreviewHost
 import io.github.mangi.eta.ui.components.DialogActions
@@ -122,7 +125,6 @@ import io.github.mangi.eta.ui.screens.voice.SpeechSettingsScreen
 import io.github.mangi.eta.ui.screens.voice.SpeechSynthesisScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -231,15 +233,6 @@ fun AgentAppRoot(
     LaunchedEffect(Unit) {
         unreadCrash = withContext(Dispatchers.IO) { CrashReportStore.peekUnreadCrash(context) }
     }
-    LaunchedEffect(context) {
-        AppUpdateManager.init(context)
-        delay(2_500L)
-        AppUpdateManager.checkSilentlyIfDue(
-            currentVersionName = BuildConfig.VERSION_NAME,
-            currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
-        )
-    }
-    val updateBadgeState by AppUpdateManager.stateFlow.collectAsStateWithLifecycle()
     val conversationExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/markdown"),
     ) { uri ->
@@ -378,6 +371,7 @@ fun AgentAppRoot(
             isConversationPaneOpen = conversationPaneOpen,
             onBack = { popRoute() },
             onOpenConversationPane = { conversationPaneOpen = true },
+            onOpenPurge = { pushRoute(AppRoute.PurgePanel) },
             onDismissConversationPane = { conversationPaneOpen = false },
             onSearchConversations = { query -> agentState.updateSearchQuery(query) },
             onNewConversation = { createConversation() },
@@ -417,7 +411,6 @@ fun AgentAppRoot(
             onHomeReasoningEffortChange = agentState::updateReasoningEffort,
             isHomeStreaming = isHome && agentState.homeState.isStreaming,
             hasPermissionAttention = isHome && hasPermissionAttention,
-            hasUpdateAttention = isHome && updateBadgeState.showBadge,
             onHomeModelSelected = agentState::selectModel,
             onOpenCharacter = {
                 agentState.homeState.roleplay?.let { pushRoute(AppRoute.CharacterDetail(it.characterId)) }
@@ -878,6 +871,37 @@ fun AgentAppRoot(
                                     AgentSystemEnhanceAction.RefreshRoot -> { RootAccess.refresh(context) }
                                 }
                             },
+                        )
+                    }
+                    entry<AppRoute.PurgePanel>(swipeDismiss = activeSwipeDismiss) {
+                        PurgePanelScreen(
+                            onBack = ::popRoute,
+                            onOpenStatus = { pushRoute(AppRoute.PurgeStatus) },
+                            onOpenSkeleton = { pushRoute(AppRoute.PurgeEditor("prompt-core.md")) },
+                            onOpenMessages = { pushRoute(AppRoute.PurgeEditor("messages.txt")) },
+                            onOpenScenes = { pushRoute(AppRoute.PurgeScenes) },
+                            onOpenDisclaimer = { pushRoute(AppRoute.PurgeEditor("disclaimer.txt")) },
+                        )
+                    }
+                    entry<AppRoute.PurgeStatus>(swipeDismiss = activeSwipeDismiss) {
+                        PurgeStatusScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.PurgeEditor>(swipeDismiss = activeSwipeDismiss) { key ->
+                        PurgeEditorScreen(
+                            fileName = key.fileName,
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.PurgeScenes>(swipeDismiss = activeSwipeDismiss) {
+                        PurgeScenesScreen(
+                            onBack = ::popRoute,
+                            onEditScene = { name -> pushRoute(AppRoute.PurgeSceneEditor(name)) },
+                        )
+                    }
+                    entry<AppRoute.PurgeSceneEditor>(swipeDismiss = activeSwipeDismiss) { key ->
+                        PurgeSceneEditorScreen(
+                            fileName = key.fileName,
+                            onBack = ::popRoute,
                         )
                     }
                     entry<AppRoute.Workspace>(swipeDismiss = activeSwipeDismiss) {

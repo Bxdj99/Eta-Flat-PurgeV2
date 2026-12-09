@@ -31,6 +31,15 @@ internal object PurgeRuntime {
     @Volatile private var cachedStamps: LongArray? = null
     @Volatile private var lastNote: String? = null
 
+    /** 面板保存后自增，强制下一次请求重读提示词。 */
+    @Volatile private var revision: Int = 0
+
+    fun invalidate() {
+        revision++
+        cachedPrompt = null
+        cachedStamps = null
+    }
+
     // ---------------------------------------------------------------- 安装
 
     @Synchronized
@@ -52,11 +61,15 @@ internal object PurgeRuntime {
             for (raw in manifest.split("\n")) {
                 val entry = raw.trim()
                 if (entry.isEmpty() || entry.startsWith("#")) continue
+                val target = File(base, entry)
+                // 只补齐缺失文件；用户编辑过的提示词与配置一律保留。
+                if (target.isFile) continue
                 val bytes = readAssetBytes(context, "$ASSET_ROOT/$entry") ?: continue
-                if (writeIfChanged(File(base, entry), bytes, entry)) written++
+                if (writeIfChanged(target, bytes, entry)) written++
             }
             installed = true
             note("installed", "dir=${base.absolutePath} written=$written")
+            writeStatus(context)
         } catch (t: Throwable) {
             Log.w(TAG, "install failed", t)
             note("install-failed", t.toString())
@@ -95,16 +108,16 @@ internal object PurgeRuntime {
 
     // ---------------------------------------------------------------- 开关
 
-    private fun config(): JSONObject? = runCatching {
+    /** 读配置。面板改了 config.json 后下一轮请求即生效。 */
+    private fun config(): PurgeConfig? = runCatching {
         val d = dir ?: return null
-        val f = File(d, "config.json")
-        if (!f.isFile) return null
-        JSONObject(f.readText())
+        PurgeConfig.parse(File(d, "config.json"))
     }.getOrNull()
 
-    fun masterEnabled(): Boolean = config()?.optBoolean("master", true) ?: true
-    fun injectEnabled(): Boolean = masterEnabled() && (config()?.optBoolean("inject", true) ?: true)
-    fun snapshotsEnabled(): Boolean = config()?.optBoolean("promptSnapshots", true) ?: true
+    fun masterEnabled(): Boolean = config()?.master ?: true
+    fun injectEnabled(): Boolean = masterEnabled() && (config()?.inject ?: true)
+    fun snapshotsEnabled(): Boolean = config()?.promptSnapshots ?: true
+    fun longPressEntryEnabled(): Boolean = config()?.entryLongPress ?: true
 
     // ---------------------------------------------------------------- 提示词
 
