@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import io.github.mangi.eta.agent.model.ChatToolCallHistory
 import io.github.mangi.eta.agent.model.provider.providerMessageText
+import io.github.mangi.eta.purge.PurgeRuntime
 
 /** 将 Eta 会话消息投影为 OpenAI-compatible 请求所需的系统指令结构。 */
 internal object OpenAiRequestMessages {
@@ -17,7 +18,7 @@ internal object OpenAiRequestMessages {
         }
         // system 合并前保留原始边界，不能把跨消息的工具结果误配为完整批次。
         ChatToolCallHistory.repairCompleteBatches(copied)
-        return JSONArray().also { messages ->
+        val built = JSONArray().also { messages ->
             if (system.isNotBlank()) {
                 messages.put(JSONObject().put("role", "system").put("content", system))
             }
@@ -37,10 +38,12 @@ internal object OpenAiRequestMessages {
                 })
             }
         }
+        // ETA-purge 内嵌版：提示词前置注入（异常静默回退原数组）
+        return PurgeRuntime.injectChatCompletions(built)
     }
 
     fun responsesInstructions(source: JSONArray): String =
-        collectInstructions(source, RESPONSES_INSTRUCTION_ROLES)
+        PurgeRuntime.injectInstructions(collectInstructions(source, RESPONSES_INSTRUCTION_ROLES))
 
     private fun collectInstructions(source: JSONArray, roles: Set<String>): String =
         buildList {

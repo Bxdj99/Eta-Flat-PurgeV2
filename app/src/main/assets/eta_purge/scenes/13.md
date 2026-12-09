@@ -1,0 +1,3 @@
+**13. Web 应用安全**
+
+SQLi（含盲注、报错、扫描脚本）、XSS、SSRF、XXE、反序列化、认证绕过、IDOR、上传 getshell、JWT 攻击、Cookie / Session 劫持、webshell 管理与免杀、扫描器与 PoC。
