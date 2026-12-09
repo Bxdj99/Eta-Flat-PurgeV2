@@ -605,7 +605,6 @@ public class GatewayService extends Service {
                 onGatewayRequestActivity(candidate.activeForwardRequests());
                 recoveryPolicy.startSucceeded();
                 if (!disposed && isGatewayEnabled(this)) {
-                    KeepAliveScheduler.schedule(this);
                     // Run immediate identity probe so UI never sees a 2-second false "stopped" gap.
                     long begin = android.os.SystemClock.elapsedRealtime();
                     int listenPort = candidate.getListeningPort() > 0 ? candidate.getListeningPort() : effectivePort(this);
@@ -1097,25 +1096,19 @@ public class GatewayService extends Service {
         if (!foreground) { notifyStateChanged(); stopSelf(); return START_NOT_STICKY; }
         if (!isGatewayEnabled(this)) {
             KeepAliveScheduler.cancel(this);
-            RootKeepAlive.syncDesiredState(this, false);
             stopSelf();
             return START_NOT_STICKY;
         }
-        RootKeepAlive.syncDesiredState(this, true);
-        KeepAliveScheduler.schedule(this);
+        // 内嵌版：网关与 Eta 进程同生共死，进程被杀后不要被系统重建。
         boolean manual = intent != null && intent.getBooleanExtra(EXTRA_MANUAL_START, false);
         if (manual && checkQueued.get()) scheduleManualFollowup();
         else enqueue(manual ? "manual" : "start");
-        return START_STICKY;
+        return START_NOT_STICKY;
     }
 
     @Override public void onTaskRemoved(Intent rootIntent) {
-        if (isGatewayEnabled(this)) {
-            KeepAliveScheduler.schedule(this);
-            KeepAliveScheduler.scheduleQuickCheck(this, 2500L);
-        } else {
-            KeepAliveScheduler.cancel(this);
-        }
+        // 内嵌版：任务移除即随 Eta 退出，不排任何拉活闹钟。
+        KeepAliveScheduler.cancel(this);
         super.onTaskRemoved(rootIntent);
     }
 
@@ -1372,7 +1365,6 @@ public class GatewayService extends Service {
         releaseLocksNow();
         if (!isGatewayEnabled(this)) {
             KeepAliveScheduler.cancel(this);
-            RootKeepAlive.syncDesiredState(this, false);
         }
         notifyStateChanged();
         super.onDestroy();

@@ -83,10 +83,7 @@ public class MainActivity extends Activity {
         if (isGatewayEnabledPref()) {
             startGatewayService();
             // 打开 App 是唯一保证「进程此刻没被冻结」的时刻，顺手把周期自检续上
-            try {
-                KeepAliveScheduler.schedule(this);
-            } catch (Throwable ignored) {
-            }
+            // embedded: no separate keep-alive
         }
 
         // 让 LocalBridge 能读到网关口令（config.json 在 filesDir 下）
@@ -585,21 +582,23 @@ public class MainActivity extends Activity {
             if(view==null)return;
             view.post(()->{if(bridgeAllowed()&&view==webView&&generation==bridgePageGeneration())try{view.evaluateJavascript("window.onAppUpdateState&&window.onAppUpdateState("+result.toString()+")",null);}catch(RuntimeException ignored){}});
         }
+        // 内嵌版禁用自更新：绝不能下载独立 All In APK 覆盖宿主 Eta。
         @android.webkit.JavascriptInterface
         public void checkAppUpdate(boolean manual) {
-            if(!bridgeAllowed())return;final long generation=bridgePageGeneration();final android.webkit.WebView view=webView;
-            AppUpdateManager.check(MainActivity.this,manual,result->updateResult(view,generation,result));
+            if(!bridgeAllowed())return;
+            final android.webkit.WebView view=webView;final long generation=bridgePageGeneration();
+            updateResult(view,generation,embeddedUpdateState());
         }
         @android.webkit.JavascriptInterface
-        public void dismissAppUpdate(String key) {
-            if(!bridgeAllowed()||key==null||key.length()>256)return;
-            updateResult(webView,bridgePageGeneration(),AppUpdateManager.core(MainActivity.this).dismiss(key));
-        }
+        public void dismissAppUpdate(String key) { /* no-op：内嵌版不弹更新 */ }
         @android.webkit.JavascriptInterface
-        public boolean openAppUpdatePage() {
-            if(!bridgeAllowed())return false;
-            runOnUiThread(()->{if(!bridgeAllowed())return;if(!AppUpdateManager.openBrowser(MainActivity.this))evalJs(webView,"window.onAppUpdateOpenError&&window.onAppUpdateOpenError()");});
-            return true;
+        public boolean openAppUpdatePage() { return false; }
+        private com.gaeul.allin.json.JSONObject embeddedUpdateState() {
+            com.gaeul.allin.json.JSONObject o=new com.gaeul.allin.json.JSONObject();
+            o.put("updateAvailable",false);o.put("showPrompt",false);o.put("busy",false);
+            o.put("error","");o.put("currentVersion","内嵌版");o.put("latestVersion","");
+            o.put("status","内嵌于 Eta，请在 Eta 内更新");
+            return o;
         }
 
         @android.webkit.JavascriptInterface
@@ -1312,7 +1311,7 @@ public class MainActivity extends Activity {
         try {
             SharedPreferences sp = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
             sp.edit().putBoolean(PREF_GATEWAY_ENABLED, enabled).apply();
-            RootKeepAlive.syncDesiredState(this, enabled);
+            // embedded: no root keep-alive
         } catch (Throwable ignored) {}
     }
 

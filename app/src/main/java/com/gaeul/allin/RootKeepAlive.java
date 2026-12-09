@@ -35,6 +35,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * </ul>
  */
 public final class RootKeepAlive {
+    private static final boolean EMBEDDED_NO_ROOT_KEEPALIVE = Boolean.parseBoolean("true");
     private static final String PREFS = "allin_root_keepalive";
     private static final String SCRIPT_NAME = "root_keepalive_watchdog.sh";
     private static final String DESIRED_FILE = "root_keepalive.desired";
@@ -483,6 +484,7 @@ public final class RootKeepAlive {
     }
 
     static void syncDesiredState(Context c, boolean gatewayEnabled) {
+        if (EMBEDDED_NO_ROOT_KEEPALIVE) return;
         if (c == null) return;
         final Context app = c.getApplicationContext() != null ? c.getApplicationContext() : c;
         final long seq = GATEWAY_DESIRED_SEQ.incrementAndGet();
