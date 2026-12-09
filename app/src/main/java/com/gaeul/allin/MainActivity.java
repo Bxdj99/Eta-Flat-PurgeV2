@@ -603,10 +603,8 @@ public class MainActivity extends Activity {
 
         @android.webkit.JavascriptInterface
         public boolean configureBackgroundKeepAlive(String option, boolean enabled) {
-            if (!bridgeAllowed() || !("overlay".equals(option) || "audio".equals(option))) return false;
-            if (!BackgroundKeepAlive.setOption(MainActivity.this, option, enabled)) return false;
-            GatewayService.refreshKeepAlive(MainActivity.this);
-            return true;
+            // 内嵌版：后台保活由 Eta 进程生命周期托管，无可配置项。
+            return false;
         }
 
         @android.webkit.JavascriptInterface
@@ -1266,7 +1264,6 @@ public class MainActivity extends Activity {
             } else {
                 GatewayService.signalTokenMaintenanceOnResume();
                 GatewayService.requestHealthCheck(this, "resume");
-                GatewayService.refreshKeepAlive(this);
             }
         }
         GatewayService.setStateListener(gatewayStateListener);
@@ -1342,7 +1339,6 @@ public class MainActivity extends Activity {
 
     public boolean stopGatewayService() {
         try {
-            KeepAliveScheduler.cancel(this);
             Intent serviceIntent = new Intent(this, GatewayService.class);
             stopService(serviceIntent);
             Log.i("Magpie", "Gateway service stop requested");

@@ -35,7 +35,27 @@ public class GatewayService extends Service {
     private final Object lifecycle = new Object();
     private static final Object ENGINE_SERIAL = new Object();
     private static final java.util.concurrent.atomic.AtomicInteger PENDING_STOPS = new java.util.concurrent.atomic.AtomicInteger();
-    private final RecoveryPolicy recoveryPolicy = new RecoveryPolicy();
+    // RecoveryPolicy inlined: health/start backoff only, no keep-alive engine.
+    private int healthFailures, startFailures;
+    private long lastRecovery = -1L, nextStart;
+    private void probeSucceeded() { healthFailures = 0; }
+    private void probeFailed() { if (healthFailures < Integer.MAX_VALUE) healthFailures++; }
+    private int failures() { return healthFailures; }
+    private boolean mayRecover(long now) { return healthFailures >= 3 && (lastRecovery < 0L || now - lastRecovery >= 120000L); }
+    private void recoveryStarted(long now) { lastRecovery = now; }
+    private boolean mayStart(long now) { return now >= nextStart; }
+    private long startFailed(long now) {
+        if (startFailures < 4) startFailures++;
+        long delay = new long[] {2000L, 10000L, 30000L, 120000L}[startFailures - 1];
+        nextStart = now + delay;
+        return delay;
+    }
+    private void startSucceeded() { startFailures = 0; nextStart = 0L; }
+    private void resetStartBackoff() { startFailures = 0; nextStart = 0L; }
+    // Embedded gateway shares Eta process lifecycle; locks still guard request bursts.
+    private static final long LOCK_IDLE_GRACE_MS = 10_000L;
+    private static final long LOCK_SAFETY_TIMEOUT_MS = 600_000L;
+    private static final long STEADY_PROBE_INTERVAL_MS = 45_000L;
     private volatile GatewayServer server;
     // A failed stop keeps the retired listener visible to lifecycle management.
     private volatile boolean backupStopUncertain;
@@ -55,48 +75,8 @@ public class GatewayService extends Service {
     private final Runnable networkCheck = () -> enqueue("network");
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
-    private BackgroundKeepAlive backgroundKeepAlive;
-    private volatile long lastHeartbeatElapsedMs;
     private volatile Object networkCallbackRef;
     private volatile boolean networkAvailable = true;
-
-    public static void refreshKeepAlive(Context context) {
-        refreshKeepAlive(context, false);
-    }
-
-    static void refreshKeepAlive(Context context, final boolean fromRetry) {
-        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
-            public void run() { GatewayService s = current; if (s != null && !s.disposed && s.foreground) s.refreshBackgroundExperiment(fromRetry); }
-        });
-    }
-
-    private void refreshBackgroundExperiment() {
-        refreshBackgroundExperiment(false);
-    }
-
-    private void refreshBackgroundExperiment(boolean fromRetry) {
-        if (backgroundKeepAlive == null) backgroundKeepAlive = new BackgroundKeepAlive(this);
-
-        final boolean wantsAudio = BackgroundKeepAlive.audioEnabled(this);
-        int target = ForegroundServicePolicy.typeForSdk(Build.VERSION.SDK_INT, wantsAudio);
-        if (foreground && FOREGROUND_TYPE_MASK != target) {
-            int previousType = FOREGROUND_TYPE_MASK;
-            boolean previousTyped = TYPED_FOREGROUND_OK;
-            String previousStartError = foregroundStartError;
-            String previousErrorType = errorType;
-            if (!startForegroundNotification(true)) {
-                // A rejected optional type upgrade does not cancel an already established foreground service.
-                foreground = true; TYPED_FOREGROUND_OK = previousTyped;
-                FOREGROUND_TYPE_MASK = previousType;
-                foregroundStartError = previousStartError;
-                errorType = previousErrorType;
-                backgroundKeepAlive.refresh(false, fromRetry); return;
-            }
-        }
-        boolean allowed = foreground && (Build.VERSION.SDK_INT < 29 || (FOREGROUND_TYPE_MASK & ForegroundServicePolicy.MEDIA_PLAYBACK) != 0);
-        backgroundKeepAlive.refresh(allowed, fromRetry);
-        updateMediaNotification();
-    }
 
     static boolean forceRecover(Context context) {
         if (context == null || !isGatewayEnabled(context)) return false;
@@ -105,13 +85,12 @@ public class GatewayService extends Service {
         GatewayService s = current;
         boolean accepted;
         if (s != null && !s.disposed) {
-            synchronized (s.lifecycle) { s.recoveryPolicy.resetStartBackoff(); }
-            s.boostLocks(GatewayKeepAlivePolicy.LOCK_IDLE_GRACE_MS);
+            synchronized (s.lifecycle) { s.resetStartBackoff(); }
+            s.boostLocks(LOCK_IDLE_GRACE_MS);
             accepted = s.scheduleManualFollowup();
         } else {
             accepted = requestHealthCheck(context, "manual");
         }
-        GatewayTileService.sync(context);
         return accepted;
     }
 
@@ -212,7 +191,6 @@ public class GatewayService extends Service {
     }
     private static void notifyStateChanged() {
         GatewayService owner = current;
-        if (owner != null) GatewayTileService.sync(owner);
         final Runnable listener = stateListener;
         if (listener == null) return;
         try {
@@ -288,16 +266,12 @@ public class GatewayService extends Service {
         GatewayService instance = current;
         if (instance != null && !instance.disposed) {
             if (!instance.foreground && !foregroundStartError.isEmpty()) {
-                KeepAliveScheduler.recordOutcome(context, "foregroundStartFailed", foregroundStartError);
                 return false;
             }
             return instance.enqueue(reason);
         }
         try {
             Intent intent = new Intent(context, GatewayService.class);
-            // Record the request before dispatch: a synchronous promotion failure
-            // must remain the newer outcome rather than being overwritten here.
-            KeepAliveScheduler.recordOutcome(context, "restartRequested", "");
             if (Build.VERSION.SDK_INT >= 26) {
                 Context.class.getMethod("startForegroundService", Intent.class).invoke(context, intent);
             } else context.startService(intent);
@@ -306,8 +280,6 @@ public class GatewayService extends Service {
         } catch (Throwable t) {
             Throwable cause = t.getCause() != null ? t.getCause() : t;
             startError = cause.getClass().getSimpleName();
-            KeepAliveScheduler.recordOutcome(context, "startRestricted", startError);
-            KeepAliveScheduler.recordStartRestricted(context);
             Log.w("Magpie", "Foreground service start failed: " + startError);
             return false;
         }
@@ -330,15 +302,13 @@ public class GatewayService extends Service {
             o.put("typedForeground", TYPED_FOREGROUND_OK);
             o.put("foregroundTypeMask", FOREGROUND_TYPE_MASK);
             o.put("foregroundTypeName", foregroundTypeName());
-            o.put("expectedForegroundTypeMask", ForegroundServicePolicy.typeForSdk(Build.VERSION.SDK_INT, BackgroundKeepAlive.audioEnabled(context)));
-            o.put("expectedForegroundTypeName", ForegroundServicePolicy.name(ForegroundServicePolicy.typeForSdk(Build.VERSION.SDK_INT, BackgroundKeepAlive.audioEnabled(context))));
+            o.put("expectedForegroundTypeMask", ForegroundServicePolicy.typeForSdk(Build.VERSION.SDK_INT, false));
+            o.put("expectedForegroundTypeName", ForegroundServicePolicy.name(ForegroundServicePolicy.typeForSdk(Build.VERSION.SDK_INT, false)));
             o.put("foregroundStartError", foregroundStartError);
             o.put("wakeLockHeld", isWakeLockHeld());
             o.put("wifiLockHeld", isWifiLockHeld());
             o.put("wakeLockMode", "on_demand");
             o.put("networkAvailable", s == null || s.networkAvailable);
-            o.put("freeze", KeepAliveScheduler.freezeStatus(context));
-            o.put("backgroundKeepAlive", BackgroundKeepAlive.status(context));
             o.put("phase", s == null ? "stopped" : s.phase);
             o.put("healthState", s == null ? "stopped" : s.phase);
             o.put("activeRequests", server == null ? 0 : server.activeForwardRequests());
@@ -364,15 +334,12 @@ public class GatewayService extends Service {
             lastEnginePhase = "foregroundStartFailed";
             lastEngineError = foregroundStartError;
             running = false;
-            KeepAliveScheduler.cancel(this);
-            KeepAliveScheduler.recordOutcome(this, "foregroundStartFailed", foregroundStartError);
             notifyStateChanged();
             stopSelf();
             return;
         }
         if (!isGatewayEnabled(this)) {
             phase = "disabled";
-            KeepAliveScheduler.cancel(this);
             stopSelf();
             return;
         }
@@ -380,10 +347,8 @@ public class GatewayService extends Service {
         executor.setRemoveOnCancelPolicy(true);
         worker = executor;
         registerNetworkCallback();
-        boostLocks(GatewayKeepAlivePolicy.LOCK_IDLE_GRACE_MS);
-        backgroundKeepAlive = new BackgroundKeepAlive(this);
-        refreshBackgroundExperiment();
-        long intervalSec = Math.max(15L, GatewayKeepAlivePolicy.STEADY_PROBE_INTERVAL_MS / 1000L);
+        boostLocks(LOCK_IDLE_GRACE_MS);
+        long intervalSec = Math.max(15L, STEADY_PROBE_INTERVAL_MS / 1000L);
         worker.scheduleWithFixedDelay(new Runnable() {
             public void run() {
                 try { check("periodic"); } catch (Throwable t) { running = false; errorType = t.getClass().getSimpleName(); phase = "checkError"; }
@@ -410,22 +375,11 @@ public class GatewayService extends Service {
     private void check(String reason) {
         if (disposed || !isGatewayEnabled(this)) return;
         lastReason = safeReason(reason);
-        long checkElapsed = android.os.SystemClock.uptimeMillis();
-        GatewayKeepAlivePolicy.HeartbeatEvaluation hb = GatewayKeepAlivePolicy.evaluateHeartbeatGap(
-                true, foreground, lastHeartbeatElapsedMs, checkElapsed,
-                GatewayKeepAlivePolicy.STEADY_PROBE_INTERVAL_MS);
-        lastHeartbeatElapsedMs = checkElapsed;
-        if (hb.freezeDetected) {
-            KeepAliveScheduler.recordHeartbeatGap(this, hb.gapSeconds);
-        }
-        if (GatewayServer.selfFreezeFlag(this) == 1) {
-            KeepAliveScheduler.recordHeartbeatGap(this, 60L);
-        }
         GatewayServer active = server;
         if (active != null && active.activeForwardRequests() > 0) onGatewayRequestActivity(1);
         if ("manual".equals(reason) || "accessibility".equals(reason)) {
             synchronized (lifecycle) {
-                recoveryPolicy.resetStartBackoff();
+                resetStartBackoff();
             }
         }
         GatewayServer own = server;
@@ -456,7 +410,7 @@ public class GatewayService extends Service {
                     running = false;
                     phase = "restarting";
                     server = null;
-                    recoveryPolicy.resetStartBackoff();
+                    resetStartBackoff();
                     errorType = "";
                 }
                 try { own.stop(); } catch (Throwable t) { errorType = t.getClass().getSimpleName(); }
@@ -477,12 +431,11 @@ public class GatewayService extends Service {
         lastEngineProbeCode = result.code;
         lastEngineError = result.error == null ? "" : result.error;
         if (disposed || !isGatewayEnabled(this)) return;
-        KeepAliveScheduler.recordCheck(this, result.ok, result.code);
         if (result.ok) {
             boolean becameRunning = false;
             synchronized (lifecycle) {
                 if (disposed || !isGatewayEnabled(this) || server != own) return;
-                recoveryPolicy.probeSucceeded();
+                probeSucceeded();
                 failures = 0;
                 phase = "healthy";
                 lastEnginePhase = "healthy";
@@ -500,8 +453,8 @@ public class GatewayService extends Service {
         int currentFailures;
         synchronized (lifecycle) {
             if (disposed || !isGatewayEnabled(this) || server != own) return;
-            recoveryPolicy.probeFailed();
-            failures = recoveryPolicy.failures();
+            probeFailed();
+            failures = failures();
             currentFailures = failures;
             if (!own.isAlive() || currentFailures >= 2) {
                 if (running) lostHealth = true;
@@ -517,12 +470,12 @@ public class GatewayService extends Service {
             return;
         }
         long now = android.os.SystemClock.elapsedRealtime();
-        if (!recoveryPolicy.mayRecover(now)) return;
+        if (!mayRecover(now)) return;
         synchronized (ENGINE_SERIAL) {
             synchronized (lifecycle) {
                 if (disposed || !isGatewayEnabled(this) || server != own) return;
                 if (!own.beginIdleRecovery()) { phase = "waitingForRequests"; return; }
-                recoveryPolicy.recoveryStarted(now);
+                recoveryStarted(now);
                 phase = "restarting";
                 server = null;
                 restartCount++;
@@ -565,7 +518,7 @@ public class GatewayService extends Service {
             if (backupStopUncertain) { phase = "restoreStopFailed"; scheduleFollowup(2000L); return; }
             if (PENDING_STOPS.get() > 0) { phase = "waitingForStop"; scheduleFollowup(500L); return; }
             long now = android.os.SystemClock.elapsedRealtime();
-            if (!recoveryPolicy.mayStart(now)) { phase = "startBackoff"; return; }
+            if (!mayStart(now)) { phase = "startBackoff"; return; }
             GatewayServer old;
             synchronized (lifecycle) {
                 if (disposed || !isGatewayEnabled(this)) return;
@@ -580,7 +533,7 @@ public class GatewayService extends Service {
             if (disposed || !isGatewayEnabled(this)) return;
             phase = "starting";
             noteStartupStep("plan");
-            boostLocks(GatewayKeepAlivePolicy.LOCK_IDLE_GRACE_MS);
+            boostLocks(LOCK_IDLE_GRACE_MS);
             GatewayServer candidate = null;
             boolean published = false;
             try {
@@ -603,7 +556,7 @@ public class GatewayService extends Service {
                     errorType = "";
                 }
                 onGatewayRequestActivity(candidate.activeForwardRequests());
-                recoveryPolicy.startSucceeded();
+                startSucceeded();
                 if (!disposed && isGatewayEnabled(this)) {
                     // Run immediate identity probe so UI never sees a 2-second false "stopped" gap.
                     long begin = android.os.SystemClock.elapsedRealtime();
@@ -616,10 +569,9 @@ public class GatewayService extends Service {
                     lastEngineProbeCode = immediate.code;
                     lastEngineError = immediate.error == null ? "" : immediate.error;
                     if (immediate.ok && !disposed && isGatewayEnabled(this)) {
-                        KeepAliveScheduler.recordCheck(this, true, immediate.code);
                         synchronized (lifecycle) {
                             if (!disposed && isGatewayEnabled(this) && server == candidate) {
-                                recoveryPolicy.probeSucceeded();
+                                probeSucceeded();
                                 failures = 0;
                                 phase = "healthy";
                                 lastEnginePhase = "healthy";
@@ -649,7 +601,7 @@ public class GatewayService extends Service {
                     errorType = classifyError(t);
                     lastEngineError = errorType;
                     shouldNotify = true;
-                    long delay = recoveryPolicy.startFailed(android.os.SystemClock.elapsedRealtime());
+                    long delay = startFailed(android.os.SystemClock.elapsedRealtime());
                     Log.w("Magpie", "Gateway start failed: " + errorType + "; retry in " + delay + "ms");
                     scheduleFollowup(delay);
                 }
@@ -742,16 +694,6 @@ public class GatewayService extends Service {
                 notificationIntent,
                 flags
             );
-            Intent repairIntent = new Intent(this, KeepAliveReceiver.class)
-                    .setAction(KeepAliveReceiver.ACTION_TICK)
-                    .putExtra(KeepAliveReceiver.EXTRA_REPAIR, true);
-            // Independent requestCode 3427 avoids colliding with KeepAliveScheduler.quickPending (3426).
-            PendingIntent repairPending = PendingIntent.getBroadcast(
-                    this,
-                    3427,
-                    repairIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | flags
-            );
 
             String ip = GatewayServer.getLocalIpAddress();
 
@@ -782,22 +724,6 @@ public class GatewayService extends Service {
                     .setSmallIcon(R.drawable.ic_tile_gateway)
                     .setContentIntent(pendingIntent);
 
-            try {
-                Notification.Action repairAction = new Notification.Action.Builder(
-                        R.drawable.ic_tile_gateway, "自检 / 恢复", repairPending).build();
-                builder.addAction(repairAction);
-            } catch (Throwable ignored) {}
-
-            android.media.session.MediaSession.Token mediaToken = BackgroundKeepAlive.activeMediaToken();
-            if (mediaToken != null) {
-                try {
-                    Notification.MediaStyle style = new Notification.MediaStyle()
-                            .setMediaSession(mediaToken)
-                            .setShowActionsInCompactView(0);
-                    builder.setStyle(style);
-                } catch (Throwable ignored) {}
-            }
-
             Notification notification = builder.build();
 
             startForegroundWithType(notification);
@@ -813,7 +739,6 @@ public class GatewayService extends Service {
                 foreground = false;
                 TYPED_FOREGROUND_OK = false;
                 FOREGROUND_TYPE_MASK = 0;
-                KeepAliveScheduler.recordStartRestricted(this);
             }
             Log.w("Magpie", "Foreground promotion failed: " + errName);
             return false;
@@ -829,20 +754,12 @@ public class GatewayService extends Service {
             }
             @Override public void legacy() { startForeground(NOTIFICATION_ID, notification); }
         };
-        int type;
-        try { type = ForegroundServicePolicy.promote(Build.VERSION.SDK_INT, BackgroundKeepAlive.audioEnabled(this), promoter); }
-        catch (Exception experimentalFailure) {
-            if (!BackgroundKeepAlive.audioEnabled(this)) throw experimentalFailure;
-            // Keep the base gateway running even when an OEM rejects the optional media type.
-            type = ForegroundServicePolicy.promote(Build.VERSION.SDK_INT, false, promoter);
-        }
+        int type = ForegroundServicePolicy.promote(Build.VERSION.SDK_INT, false, promoter);
         foreground = true;
         TYPED_FOREGROUND_OK = Build.VERSION.SDK_INT >= 29;
         FOREGROUND_TYPE_MASK = type;
         Log.i("Magpie", "startForeground type=" + ForegroundServicePolicy.name(type));
     }
-
-    private android.media.session.MediaSession.Token notificationMediaToken;
 
     static void mediaSessionChanged(Context owner) {
         GatewayService service = current;
@@ -850,11 +767,8 @@ public class GatewayService extends Service {
     }
 
     private void updateMediaNotification() {
+        // 内嵌版：网关前台服务随 Eta 进程存在，无独立 MediaSession 保活通道。
         if (!foreground || disposed) return;
-        android.media.session.MediaSession.Token token = BackgroundKeepAlive.activeMediaToken();
-        if (!java.util.Objects.equals(notificationMediaToken, token) && startForegroundNotification()) {
-            notificationMediaToken = token;
-        }
     }
 
     private static boolean isWakeLockHeld() {
@@ -881,7 +795,7 @@ public class GatewayService extends Service {
                 cancelIdleLockRelease();
                 acquireLocksNow();
             } else {
-                scheduleIdleLockRelease(GatewayKeepAlivePolicy.LOCK_IDLE_GRACE_MS);
+                scheduleIdleLockRelease(LOCK_IDLE_GRACE_MS);
             }
         }
     }
@@ -908,7 +822,7 @@ public class GatewayService extends Service {
                     }
                 }
                 if (wakeLock != null) {
-                    wakeLock.acquire(GatewayKeepAlivePolicy.LOCK_SAFETY_TIMEOUT_MS);
+                    wakeLock.acquire(LOCK_SAFETY_TIMEOUT_MS);
                 }
             } catch (Throwable t) { Log.w("Magpie", "Wake lock: " + t.getClass().getSimpleName()); }
             try {
@@ -1095,7 +1009,6 @@ public class GatewayService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (!foreground) { notifyStateChanged(); stopSelf(); return START_NOT_STICKY; }
         if (!isGatewayEnabled(this)) {
-            KeepAliveScheduler.cancel(this);
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -1108,7 +1021,6 @@ public class GatewayService extends Service {
 
     @Override public void onTaskRemoved(Intent rootIntent) {
         // 内嵌版：任务移除即随 Eta 退出，不排任何拉活闹钟。
-        KeepAliveScheduler.cancel(this);
         super.onTaskRemoved(rootIntent);
     }
 
@@ -1357,15 +1269,11 @@ public class GatewayService extends Service {
         new Thread(this::stopEngineAfterDestroy, "gateway-stop").start();
         unregisterNetworkCallback();
         networkHandler.removeCallbacks(networkCheck);
-        if (backgroundKeepAlive != null) backgroundKeepAlive.close();
         TYPED_FOREGROUND_OK = false;
         FOREGROUND_TYPE_MASK = 0;
         foreground = false;
         try { stopForeground(true); } catch (Throwable ignored) { }
         releaseLocksNow();
-        if (!isGatewayEnabled(this)) {
-            KeepAliveScheduler.cancel(this);
-        }
         notifyStateChanged();
         super.onDestroy();
     }

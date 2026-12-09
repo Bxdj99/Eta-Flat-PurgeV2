@@ -218,14 +218,6 @@ public class PermissionCenter {
         put(out, "powerSave", powerSave);
 
         // ---------- 可选无障碍防冻结通道 ----------
-        JSONObject acc = new JSONObject();
-        boolean accEnabled = KeepAliveAccessibilityService.isEnabledInSettings(ctx);
-        boolean accRunning = KeepAliveAccessibilityService.isConnected();
-        put(acc, "enabled", accEnabled);
-        put(acc, "running", accRunning);
-        put(acc, "ok", accEnabled);
-        put(out, "accessibility", acc);
-
         // ---------- 前台服务类型 ----------
         // 说明：该 ROM 的 ServiceInfo 只暴露 FOREGROUND_SERVICE_TYPE_* 常量，
         // 没有 foregroundServiceType 实例字段，反射读不到。
@@ -237,7 +229,7 @@ public class PermissionCenter {
         put(fgs, "type", typeMask);
         put(fgs, "name", GatewayService.foregroundTypeName());
         put(fgs, "expectedName", ForegroundServicePolicy.name(ForegroundServicePolicy.typeForSdk(
-                Build.VERSION.SDK_INT, BackgroundKeepAlive.audioEnabled(ctx))));
+                Build.VERSION.SDK_INT, false)));
         put(fgs, "typed", typed);
         put(fgs, "ok", Build.VERSION.SDK_INT < 29 ? GatewayService.isForegroundStarted() : typed);
         put(fgs, "source", "runtime");
@@ -274,20 +266,7 @@ public class PermissionCenter {
         put(powersave, "ok", false);
         put(out, "powersave", powersave);
 
-        put(out, "backgroundKeepAlive", BackgroundKeepAlive.status(ctx));
-
         // ---------- 精确闹钟权限（Android 12+） ----------
-        JSONObject exactAlarm = new JSONObject();
-        boolean exactKnown = Build.VERSION.SDK_INT >= 31;
-        boolean exactGranted = KeepAliveScheduler.canScheduleExactAlarms(ctx);
-        put(exactAlarm, "known", exactKnown);
-        put(exactAlarm, "granted", exactGranted);
-        put(exactAlarm, "ok", !exactKnown || exactGranted);
-        put(out, "exactAlarm", exactAlarm);
-
-        // ---------- Root 三档保活被动状态（不触发 su 弹窗） ----------
-        put(out, "rootKeepAlive", RootKeepAlive.passiveStatus(ctx));
-
         put(out, "manufacturer", Build.MANUFACTURER);
         put(out, "brand", Build.BRAND);
         put(out, "sdk", Build.VERSION.SDK_INT);
@@ -409,29 +388,6 @@ public class PermissionCenter {
             return openAppDetails(ctx);
         }
 
-        if ("accessibility".equals(t)) {
-            try {
-                Intent i = new Intent("android.settings.ACCESSIBILITY_SETTINGS");
-                String component = pkg + "/" + KeepAliveAccessibilityService.class.getName();
-                i.putExtra(":settings:fragment_args_key", component);
-                android.os.Bundle bundle = new android.os.Bundle();
-                bundle.putString(":settings:fragment_args_key", component);
-                i.putExtra(":settings:show_fragment_args", bundle);
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(i);
-                return true;
-            } catch (Throwable ignored) {
-            }
-            try {
-                Intent i = new Intent("android.settings.ACCESSIBILITY_SETTINGS");
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(i);
-                return true;
-            } catch (Throwable ignored) {
-            }
-            return openAppDetails(ctx);
-        }
-
         if ("battery".equals(t)) {
             // 优先弹系统的"忽略电池优化"授权框（需要 REQUEST_IGNORE_BATTERY_OPTIMIZATIONS 权限）
             try {
@@ -535,11 +491,6 @@ public class PermissionCenter {
                     ctx.startActivity(i);
                     return true;
                 } catch (Throwable ignored) { }
-            }
-            if ("coloros".equals(rom) && !auto && RootKeepAlive.openOplusPowerControlAsyncIfGranted(ctx, new Runnable() {
-                @Override public void run() { openAppDetails(ctx); }
-            })) {
-                return true;
             }
             return openAppDetails(ctx);
         }

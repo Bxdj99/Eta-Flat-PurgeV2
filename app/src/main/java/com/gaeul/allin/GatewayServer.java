@@ -7626,33 +7626,6 @@ public class GatewayServer extends NanoHTTPD {
             out.put("beatAgeSeconds", lastBeat > 0 ? (now - lastBeat) / 1000L : -1);
             out.put("unfreezeAgeSeconds", lastUnfreeze > 0 ? (now - lastUnfreeze) / 1000L : -1);
             out.put("recent", recent);
-            // 融合内置 Root 守护原子状态文件（无需 HTTP 密钥即可实时反馈心跳、解冻与拉活计数）
-            if (context != null) {
-                JSONObject rwd = RootKeepAlive.readWatchdogState(context);
-                if (rwd.optBoolean("available", false)) {
-                    long rBeat = rwd.optLong("lastBeatAt", 0L);
-                    int rUnfreeze = rwd.optInt("unfreezeCount", 0);
-                    int rRevive = rwd.optInt("reviveCount", 0);
-                    out.put("reviveCount", rRevive);
-                    out.put("lastReviveAt", rwd.optLong("lastReviveAt", 0L));
-                    out.put("rootWatchdog", rwd);
-                    if (rBeat >= lastBeat) {
-                        out.put("alive", rwd.optBoolean("alive", false));
-                        out.put("lastBeatAt", rBeat);
-                        out.put("lastBeatPid", rwd.optString("targetPid", ""));
-                        out.put("beatAgeSeconds", rwd.optLong("beatAgeSeconds", -1L));
-                        out.put("targetPackage", rwd.optString("targetPackage", ""));
-                        out.put("reportedTargetMatches", rwd.optBoolean("reportedTargetMatches", false));
-                        out.put("source", "root_watchdog");
-                    }
-                    if (rUnfreeze > out.optInt("unfreezeCount", 0)) {
-                        out.put("unfreezeCount", rUnfreeze);
-                        long rUnfAt = rwd.optLong("lastUnfreezeAt", 0L);
-                        out.put("lastUnfreezeAt", rUnfAt);
-                        out.put("unfreezeAgeSeconds", rUnfAt > 0 ? Math.max(0L, (now - rUnfAt) / 1000L) : -1L);
-                    }
-                }
-            }
         } catch (Throwable ignored) {
         }
         return out;
@@ -8430,10 +8403,6 @@ public class GatewayServer extends NanoHTTPD {
         }
         try {
             ret.put("permissions", PermissionCenter.status(context));
-        } catch (Throwable ignored) {
-        }
-        try {
-            ret.put("keepalive", KeepAliveScheduler.status(context));
         } catch (Throwable ignored) {
         }
         try {
@@ -9366,40 +9335,6 @@ public class GatewayServer extends NanoHTTPD {
                 JSONObject health = GatewayService.healthStatus(context);
                 svc.put("health", health);
                 ret.put("service", svc);
-                JSONObject watchdog = buildWatchdogStatus();
-                ret.put("watchdog", watchdog);
-                // 非 root 保活的真实状态：闹钟排了没、上次自检什么时候、重启过几次
-                try {
-                    ret.put("keepalive", KeepAliveScheduler.status(context));
-                } catch (Throwable ignored) {
-                }
-                JSONObject freeze = KeepAliveScheduler.freezeStatus(context);
-                ret.put("freeze", freeze);
-                try {
-                    ret.put("upgradePrompt", GatewayKeepAlivePolicy.evaluateUpgradePrompt(
-                            GatewayKeepAlivePolicy.snapshotFrom(perm, health, watchdog, freeze, System.currentTimeMillis())));
-                } catch (Throwable ignored) {
-                }
-                return jsonResponse(ret);
-            }
-
-            if ("/api/permissions/prompt-dismiss".equals(uri) && "POST".equalsIgnoreCase(method)) {
-                JSONObject req;
-                try {
-                    req = new JSONObject(rawBody == null || rawBody.isEmpty() ? "{}" : rawBody);
-                } catch (Exception e) {
-                    return errorResponse(400, "请求体不是合法 JSON");
-                }
-                JSONObject currentPrompt = GatewayKeepAlivePolicy.evaluateUpgradePrompt(
-                        GatewayKeepAlivePolicy.snapshotFrom(PermissionCenter.status(context), GatewayService.healthStatus(context),
-                                buildWatchdogStatus(), KeepAliveScheduler.freezeStatus(context), System.currentTimeMillis()));
-                int totalIncidents = Math.max(0, Math.min(currentPrompt.optInt("totalIncidents"), req.optInt("totalIncidents", 0)));
-                if (!KeepAliveScheduler.dismissUpgradePrompt(context, totalIncidents))
-                    return errorResponse(500,"无法保存保活提醒设置");
-                boolean ok = true;
-                JSONObject ret = new JSONObject();
-                ret.put("ok", ok);
-                ret.put("freeze", KeepAliveScheduler.freezeStatus(context));
                 return jsonResponse(ret);
             }
 
@@ -9467,36 +9402,6 @@ public class GatewayServer extends NanoHTTPD {
                 ret.put("ok", true);
                 ret.put("watchdog", buildWatchdogStatus());
                 return jsonResponse(ret);
-            }
-
-            // 2.4.4 Root 三档完全保活控制（仅限本机回环 + 严格白名单动作枚举，零任意命令面）
-            if ("/api/keepalive/root".equals(uri)) {
-                if (!isLocalRequest(session)) return errorResponse(403, "Loopback only");
-                if ("GET".equalsIgnoreCase(method)) {
-                    JSONObject ret = new JSONObject();
-                    ret.put("ok", true);
-                    ret.put("status", context != null ? RootKeepAlive.passiveStatus(context) : new JSONObject());
-                    Response r = jsonResponse(ret);
-                    r.addHeader("Cache-Control", "no-store");
-                    return r;
-                }
-                if (!"POST".equalsIgnoreCase(method)) return errorResponse(405, "GET or POST required");
-                if (context == null) return errorResponse(503, "Context unavailable");
-                JSONObject req;
-                try {
-                    req = new JSONObject(rawBody == null || rawBody.trim().isEmpty() ? "{}" : rawBody);
-                } catch (Exception badJson) {
-                    return errorResponse(400, "请求体不是合法 JSON");
-                }
-                String action = req.optString("action", "").trim();
-                try {
-                    JSONObject res = RootKeepAlive.handleAction(context, action);
-                    Response r = jsonResponse(res);
-                    r.addHeader("Cache-Control", "no-store");
-                    return r;
-                } catch (IllegalArgumentException badAct) {
-                    return errorResponse(400, "不支持的操作：" + badAct.getMessage());
-                }
             }
 
             if ("/api/providers/diagnostics".equals(uri)) {
@@ -10279,24 +10184,6 @@ public class GatewayServer extends NanoHTTPD {
 
                 JSONObject ret = buildSetupStatus();
                 ret.put("authKey", configuredAuthKey());
-                return jsonResponse(ret);
-            }
-
-            // 2.9.1 非 root 保活：状态查询与立即自检
-            if ("/api/keepalive".equals(uri)) {
-                JSONObject ret = new JSONObject();
-                ret.put("ok", true);
-                ret.put("keepalive", KeepAliveScheduler.status(context));
-                return jsonResponse(ret);
-            }
-
-            if ("/api/keepalive/ping".equals(uri) && "POST".equalsIgnoreCase(method)) {
-                long triggeredAt = System.currentTimeMillis();
-                KeepAliveScheduler.tickNow(context);
-                JSONObject ret = new JSONObject();
-                ret.put("ok", true);
-                ret.put("triggeredAt", triggeredAt);
-                ret.put("hint", "自检广播已发出，1~2 秒后刷新看 lastCheckAt 与 lastAlive");
                 return jsonResponse(ret);
             }
 

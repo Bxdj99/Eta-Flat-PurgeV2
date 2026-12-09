@@ -6190,7 +6190,7 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
         </div>
       </div>
       <div class="glass-masthead-actions">
-        <button type="button" id="top-keepalive-pill" class="ka-top-pill" data-tone="loading" aria-label="后台保活状态，点击进入保活中心" title="后台保活中心" onclick="openKeepAliveFromAnywhere()">
+        <button type="button" id="top-keepalive-pill" class="ka-top-pill" style="display:none!important" data-tone="loading" aria-label="后台保活状态，点击进入保活中心" title="后台保活中心" onclick="openKeepAliveFromAnywhere()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L5 6v5.2c0 4.6 3 8.5 7 9.8 4-1.3 7-5.2 7-9.8V6l-7-3Z" fill="currentColor" fill-opacity=".16"/></svg>
           <span id="top-keepalive-text" class="sr-only">后台保活状态</span>
         </button>
@@ -6226,7 +6226,7 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
     <section id="tab-overview" class="tab-pane active">
       <div id="overview-main-view">
       <div id="setup-anchor"></div>
-      <div id="home-alert-ribbon" class="ka-alert-wrap" hidden>
+      <div id="home-alert-ribbon" class="ka-alert-wrap" hidden style="display:none!important">
         <div>
           <button type="button" id="home-alert-bar" class="ka-alert-bar" onclick="openKeepAliveFromAnywhere()">
             <span class="ka-alert-copy">
@@ -6336,7 +6336,7 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
             <div class="ka-home-title-row"><h2>后台保活与防冻结</h2><span id="keepalive-home-badge" class="ka-inline-badge" data-tone="ok">检测中</span></div>
             <p id="keepalive-home-summary">正在读取系统限制与保活状态</p>
           </div>
-          <button type="button" class="btn" aria-label="打开后台保活中心" onclick="openKeepAliveFromAnywhere(document.getElementById('keepalive-home-entry'))">设置 <span aria-hidden="true">↗</span></button>
+          <button type="button" class="btn" aria-label="打开后台保活中心" onclick="return false" style="display:none!important">设置 <span aria-hidden="true">↗</span></button>
         </div>
         <div id="keepalive-home-chips" class="ka-chip-row"></div>
       </div>
@@ -10092,6 +10092,7 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
     }
 
     async function runKeepAliveAction(repair, button) {
+      if (!repair) { showToast && showToast("内嵌版网关与 Eta 同生共死，无需独立自检"); return; }
       if (kaActionInFlight) return;
       kaActionInFlight = true;
       const action = repair ? '修复监听' : '立即自检';
@@ -10307,6 +10308,7 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
     }
 
     async function runRootKeepAliveAction(action, btn) {
+      showToast && showToast("内嵌版无需 Root 保活"); return;
       const allowed = ['probe', 'whitelist', 'watchdog_start', 'watchdog_stop', 'module_install', 'module_remove', 'apply_all', 'disable_all'];
       if (!allowed.includes(action) || rootKeepAliveBusy) return;
       rootKeepAliveBusy = true;
@@ -21620,6 +21622,7 @@ async function removeCustomProvider(id) {
     }
 
     async function setupRefreshKeepalive() {
+      return;
       const box = document.getElementById('setup-keepalive-body');
       if (!box) return;
       box.innerHTML = '<span style="color:var(--text-muted);font-size:0.78rem;">读取中…</span>';
@@ -21636,6 +21639,7 @@ async function removeCustomProvider(id) {
     }
 
     async function setupPing() {
+      return;
       const box = document.getElementById('setup-keepalive-body');
       if (box) box.innerHTML = '<span style="color:#38bdf8;font-size:0.78rem;">正在自检…</span>';
       try {
@@ -25201,6 +25205,7 @@ async function removeCustomProvider(id) {
     }
 
     async function dismissFreezeUpgradeModal() {
+      return;
       if (freezePromptState.dismissing) return;
       freezePromptState.dismissing = true;
       const incidents = freezePromptState.lastTotalIncidents;
