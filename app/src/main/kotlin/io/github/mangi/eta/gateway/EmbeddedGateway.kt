@@ -14,6 +14,7 @@ import android.widget.Toast
  */
 object EmbeddedGateway {
     private const val PANEL_ACTIVITY = "com.gaeul.allin.MainActivity"
+    private const val GATEWAY_SERVICE = "com.gaeul.allin.GatewayService"
 
     fun openPanel(context: Context): Boolean {
         val intent = Intent().setComponent(ComponentName(context.packageName, PANEL_ACTIVITY))
@@ -28,4 +29,32 @@ object EmbeddedGateway {
             }
             .isSuccess
     }
+
+    /**
+     * 随 Eta 进程启动网关。
+     *
+     * 网关与 Eta 同进程、同生命周期：Eta 起来网关就起来，Eta 被杀网关跟着停，
+     * 不依赖任何闹钟/Job/root 保活。
+     */
+    fun startGateway(context: Context): Boolean {
+        val app = context.applicationContext
+        if (!isGatewayEnabled(app)) return false
+        val intent = Intent().setComponent(ComponentName(app.packageName, GATEWAY_SERVICE))
+        return runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                app.startForegroundService(intent)
+            } else {
+                app.startService(intent)
+            }
+            true
+        }.onFailure {
+            android.util.Log.w("EmbeddedGateway", "start gateway failed", it)
+        }.getOrDefault(false)
+    }
+
+    /** 读取面板里的网关总开关，默认开启。 */
+    private fun isGatewayEnabled(context: Context): Boolean = runCatching {
+        context.getSharedPreferences("magpie_prefs", Context.MODE_PRIVATE)
+            .getBoolean("gateway_enabled", true)
+    }.getOrDefault(true)
 }

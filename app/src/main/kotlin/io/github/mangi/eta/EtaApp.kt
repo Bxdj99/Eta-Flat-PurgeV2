@@ -8,6 +8,7 @@ import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.gateway.EmbeddedGateway
 import io.github.mangi.eta.purge.PurgeRuntime
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.core.CrashReportStore
@@ -43,6 +44,9 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         CrashReportStore.checkSystemExitCrash(this)
         container = AppContainer(this).also(AppContainer::initialize)
         XposedServiceHelper.registerListener(this)
+        // 内置 All In 网关随 Eta 进程启动；Eta 被杀网关随之停止，无独立保活。
+        runCatching { EmbeddedGateway.startGateway(this) }
+            .onFailure { android.util.Log.w("EmbeddedGateway", "auto start failed", it) }
     }
 
     override fun onTrimMemory(level: Int) {

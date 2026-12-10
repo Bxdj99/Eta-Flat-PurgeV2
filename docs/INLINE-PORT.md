@@ -1,0 +1,434 @@
+# Eta Flat + ETA-purge + All In 内嵌移植手册
+
+本文档记录「Eta Flat」仓库如何内嵌两个上游项目，以及换机后如何从零复现。
+
+---
+
+## 一、三者关系（谁内嵌到谁）
+
+```
+Eta Flat (io.github.mangi.eta / .coexist)   ← 宿主，最终产物
+├── 内置 ETA-purge（源码级重写，无 Xposed）
+│     来源：第三方 Eta 内置包 Eta-4.0.0-allin-purge.apk 里的 assets/eta_purge/
+│     方式：assets 资源 + Kotlin 接线层 PurgeRuntime
+└── 内置 All In（com.gaeul.allin，完整 Java 源码并入同包）
+      来源：https://github.com/xunianooo/All-in Releases 的 *-src.zip
+      方式：Java 源码 + manifest 组件合并，与宿主同进程
+```
+
+关键点：**两个都是「源码级/资源级」内嵌，不是装两个 App，也不是 Xposed Hook。**
+
+---
+
+## 二、版本对应表
+
+| 项 | 值 | 位置 |
+|---|---|---|
+| 宿主 Eta Flat | 4.3.0 (2026120802) | `app/build.gradle.kts` L83-84 |
+| 内嵌 All In | 1.3.1-test (Build 264) | `app/src/main/java/com/gaeul/allin/` |
+| ETA-purge 骨架 | 3.7.2-embed | `app/src/main/assets/eta_purge/` |
+| 构建产物 | `Eta-v4.3.0-coexist.apk` | `app/build/outputs/apk/coexist/` |
+| 推送仓库 | `https://github.com/Bxdj99/Eta-por` 分支 `por-allin-purge` | git remote `bxdj` |
+
+---
+
+## 三、从上游拉取
+
+### 3.1 宿主 Eta Flat
+
+```bash
+git clone --depth 1 https://github.com/ZhengNan-dev/eta-flat.git
+cd eta-flat
+git fetch --unshallow origin   # 必须补全历史，否则推送缺对象
+```
+
+### 3.2 All In 最新版
+
+```bash
+# 查最新 release
+curl -sL "https://api.github.com/repos/xunianooo/All-in/releases/latest" \
+  | grep -o '"browser_download_url": *"[^"]*"'
+
+# 下载源码包（认 *-src.zip，不要 APK）
+curl -sL -o src.zip "https://github.com/xunianooo/All-in/releases/download/<tag>/All-in-<tag>-<build>-src.zip"
+unzip -q src.zip -d allin-src
+```
+
+**重要：必须用 `-src.zip` 源码包，不能用 release APK 反编译**——APK 里代码被 R8 混淆，无法维护。
+
+---
+
+## 四、内嵌 All In 的步骤
+
+### 4.1 复制源码
+
+```bash
+# Java 源码（263 个文件：259 个 com/gaeul/allin + 4 个 fi/iki/elonen）
+mkdir -p app/src/main/java/com/gaeul
+cp -a allin-src/app/src/main/java/com/gaeul/. app/src/main/java/com/gaeul/
+cp -a allin-src/app/src/main/java/fi app/src/main/java/
+
+# assets（43 个：dashboard.html / default_config.json / provider-icons / licenses）
+cp -a allin-src/app/src/main/assets/. app/src/main/assets/
+
+# 资源（2 个）
+cp allin-src/app/src/main/res/xml/keepalive_accessibility.xml app/src/main/res/xml/  # 若已删保活可跳过
+cp allin-src/app/src/main/res/drawable/ic_tile_gateway.xml app/src/main/res/drawable/
+```
+
+### 4.2 manifest 合并
+
+在 `app/src/main/AndroidManifest.xml` 的 `</application>` 前插入 All In 组件。
+
+**内嵌版必须做的三处改动**（与独立 All In 的区别）：
+
+| 改动 | 独立 All In | 内嵌版 | 原因 |
+|---|---|---|---|
+| MainActivity | `exported=true` + MAIN/LAUNCHER | `exported=false`，无 intent-filter | 桌面不出现第二个图标 |
+| AppUpdateJobService | `enabled` 默认 | `enabled=false` | 禁止独立自更新覆盖宿主 |
+| 保活组件 | 全部启用 | **整块删除** | 网关与 Eta 同进程，不需要独立保活 |
+
+内嵌后 manifest 只保留：
+
+```xml
+<activity android:name="com.gaeul.allin.MainActivity" android:exported="false" />
+<activity android:name="com.gaeul.allin.LoginActivity" android:exported="false" />
+<service android:name="com.gaeul.allin.GatewayService"
+    android:exported="false" android:stopWithTask="false"
+    android:foregroundServiceType="dataSync|specialUse|mediaPlayback">
+    <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="..." />
+</service>
+```
+
+### 4.3 gradle 依赖
+
+`app/build.gradle.kts` 的 dependencies 加：
+
+```kotlin
+implementation("org.nanohttpd:nanohttpd:2.3.1")
+implementation("com.github.luben:zstd-jni:1.5.7-28@aar")
+```
+
+okhttp 用宿主已有的（版本不同但 API 兼容）。
+
+### 4.4 补 R 引用
+
+All In 代码在独立包时用自己的 R，并入宿主后要改用宿主 R。涉及文件：
+
+```java
+// app/src/main/java/com/gaeul/allin/GatewayService.java
+// app/src/main/java/com/gaeul/allin/GatewayTileService.java
+package com.gaeul.allin;
+
+import io.github.mangi.eta.R;   // ← 补这行
+```
+
+### 4.5 包名通用化
+
+All In 内部写死了 `io.github.mangi.eta`（返回 Eta 按钮）。coexist 变体包名是
+`io.github.mangi.eta.coexist`，必须改成取自身包名：
+
+```java
+// MainActivity.java
+private final String etaPackage() { return getPackageName(); }
+// 所有 getLaunchIntentForPackage(ETA_PKG) → getLaunchIntentForPackage(etaPackage())
+```
+
+### 4.6 入口
+
+`app/src/main/kotlin/io/github/mangi/eta/gateway/EmbeddedGateway.kt`：
+
+- `openPanel(context)` — 设置页「All In」入口，显式 ComponentName 拉起面板
+- `startGateway(context)` — 随 Eta 启动网关
+
+Eta 启动时自动拉起（`EtaApp.onCreate`）：
+
+```kotlin
+runCatching { EmbeddedGateway.startGateway(this) }
+    .onFailure { android.util.Log.w("EmbeddedGateway", "auto start failed", it) }
+```
+
+---
+
+## 五、内嵌 ETA-purge 的步骤
+
+### 5.1 资产
+
+`app/src/main/assets/eta_purge/` 共 31 个文件：
+
+```
+config.json  disclaimer.txt  manifest.txt  messages.txt
+prefill.txt  prompt-core.md  scenes/01.md ... scenes/25.md
+```
+
+### 5.2 运行时
+
+`app/src/main/kotlin/io/github/mangi/eta/purge/`
+
+| 文件 | 对应原混淆类 | 职责 |
+|---|---|---|
+| `PurgeRuntime.kt` | cv4 / xj0 / pj2 / o91 / lr1 | 资产落地、提示词装配、注入 |
+| `PurgeConfig.kt` | — | config.json 的 11 个开关 |
+| `PurgeStore.kt` | — | 面板读写、状态统计、诊断导出 |
+
+### 5.3 三个接线点
+
+```kotlin
+// 1) EtaApp.onCreate — 解压资产
+runCatching { PurgeRuntime.install(this) }
+
+// 2) OpenAiRequestMessages.forChatCompletions — 注入 system 消息
+return PurgeRuntime.injectChatCompletions(built)
+
+// 3) OpenAiRequestMessages.responsesInstructions — 前置拼 instructions
+PurgeRuntime.injectInstructions(collectInstructions(source, RESPONSES_INSTRUCTION_ROLES))
+```
+
+### 5.4 面板
+
+`app/src/main/kotlin/io/github/mangi/eta/ui/screens/purge/`
+
+| 页面 | 对应原类 | 入口 |
+|---|---|---|
+| `PurgePanelScreen` | jj / zv3 | 设置 → ETA-purge → Purge 面板 |
+| `PurgeStatusScreen` | un6 | 面板 → 内嵌体检 |
+| `PurgeEditorScreen` | — | 骨架 / messages / 免责声明 |
+| `PurgeScenesScreen` | — | 场景库列表 |
+| `PurgeSceneEditorScreen` | — | 单场景编辑 |
+
+长按聊天页左上角侧栏按钮也进面板（`entryLongPress` 开关控制）。
+
+路由在 `AppRoute.kt`：`PurgePanel` / `PurgeStatus` / `PurgeEditor(fileName)` /
+`PurgeScenes` / `PurgeSceneEditor(fileName)`，导航挂载在 `AgentAppRoot.kt`。
+
+---
+
+## 六、改过什么
+
+### 6.1 修复的问题
+
+| 问题 | 根因 | 改法 |
+|---|---|---|
+| 定时任务里终端工具不可用 | `AgentModelClient.ModelConfig.terminalTools` 默认 `false`，与 `Prefs.AGENT_TERMINAL_TOOLS` 的 `true` 矛盾 | 改为 `true` |
+| All In 面板 `ERR_FILE_NOT_FOUND` | 只复制了 Java 源码，漏了 `assets/dashboard.html` 等 43 个文件 | 补全 assets |
+| All In 自更新会覆盖宿主 | dashboard 每 9h 检查独立版更新，点了下载独立 APK | JS 桥返回内嵌态 + 去掉自动检查 + 去掉周期调度 |
+| coexist 包「返回 ETA」失效 | 硬编码 `io.github.mangi.eta` | 改用 `getPackageName()` |
+| 网关不随 Eta 启动 | `EtaApp.onCreate` 没有启动 GatewayService | 加 `EmbeddedGateway.startGateway()` |
+| 网关被系统/root 拉活，违背绑定 | `START_STICKY` + KeepAlive 闹钟 + RootKeepAlive watchdog | `START_NOT_STICKY` + 全部删除 |
+| 后台停滞告警常驻 | `GatewayKeepAlivePolicy` 停滞检测 + dashboard 红条 | 删除检测 + 删 UI |
+
+### 6.2 删除的代码（All In 保活体系，14 个类）
+
+```
+KeepAliveScheduler.java          KeepAliveReceiver.java
+KeepAliveJobService.java         KeepAliveAccessibilityService.java
+BootReceiver.java                RootKeepAlive.java
+GatewayTileService.java          RecoveryPolicy.java
+AppUpdateCore.java               AppUpdateManager.java
+AppUpdateTransport.java          AppUpdateJobService.java
+GatewayKeepAlivePolicy.java      BackgroundKeepAlive.java
+```
+
+manifest 同步删除 6 个组件声明（KeepAliveJobService / BootReceiver /
+KeepAliveReceiver / KeepAliveAccessibilityService / GatewayTileService /
+AppUpdateJobService）。
+
+**删除理由**：这些是「进程死了把它拉起来」的机制。网关已与 Eta 同进程绑定，
+Eta 活网关活、Eta 死网关死，保活既多余又违背绑定语义（会把 Eta 拉起来只为跑网关）。
+
+### 6.3 保留的核心功能（不依赖保活）
+
+| 功能 | 类 | 驱动方式 |
+|---|---|---|
+| 自动签到 | `CheckinCenter` | 进程内 daemon，每 30 分钟（线程名 `allin-checkin`） |
+| Token 自动续费 | `TokenMaintenance` | 进程内 daemon，30s 扫描（线程名 `token-maintenance`） |
+| 健康检查 | `HealthProbe` | GatewayService 45s 自检 |
+| 请求路由/限流/超时 | `GatewayServer` | 进程内线程池 |
+| WakeLock 请求防冻结 | `GatewayService` L889-972 | 请求期间持锁，600s 安全超时 |
+| Quirks 规则更新 | `QuirksUpdateController` | 手动触发 |
+| 账号路由 lease | `RecentUsageScheduler` | 进程内 |
+
+### 6.4 关于功能移除（用户要求）
+
+删除设置页整个「关于」分组：版本 / 检查更新 / 问题反馈 / 交流群 /
+源代码 / 上游致谢 / 赞赏，以及配套的 `AppUpdateManager`（Eta 自己的）、
+`EtaFlatLinks`、更新红点链、47 个 about/update 字符串键。
+
+---
+
+## 七、构建
+
+### 7.1 chroot 环境的关键坑
+
+Gradle 9.x 在 chroot 下报 `Failed to create directory .../daemon/9.9.2`，
+真因是 `/proc/self/mountinfo` 缺 `/` 根挂载条目，`Files.getFileStore()` 抛
+`Mount point not found`。
+
+**必须在同一进程内先 mount 再 exec**，单独 mount 后另起命令无效：
+
+```bash
+#!/bin/bash
+# /tmp/build.sh
+mount --bind / / 2>/dev/null || true
+cd /workspace/eta-flat
+export GRADLE_USER_HOME=/root/.gradle
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-arm64
+export PATH=$JAVA_HOME/bin:$PATH
+exec ./gradlew "$@" --offline
+```
+
+### 7.2 构建命令
+
+```bash
+/tmp/build.sh :app:assembleCoexist        # coexist 变体（io.github.mangi.eta.coexist）
+/tmp/build.sh :app:assembleRelease        # 主包（io.github.mangi.eta）
+```
+
+产物：`app/build/outputs/apk/coexist/Eta-v4.3.0-coexist.apk`
+
+### 7.3 安装
+
+```bash
+# /storage/emulated/0 是 fuse，system_server 读不了，必须先拷到 /data/local/tmp
+cp app/build/outputs/apk/coexist/Eta-v4.3.0-coexist.apk /data/local/tmp/eta.apk
+pm install -r -d /data/local/tmp/eta.apk
+```
+
+---
+
+## 八、同步上游（以后更新时怎么做）
+
+### 8.1 同步 Eta Flat 上游
+
+```bash
+git fetch origin              # origin = ZhengNan-dev/eta-flat
+git merge origin/feat/chat-flat-rich-ui
+```
+
+冲突高发区（内嵌改动集中）：
+
+| 文件 | 冲突原因 | 处理 |
+|---|---|---|
+| `EtaApp.kt` | 加了 PurgeRuntime.install + EmbeddedGateway.startGateway | 保留这两段 |
+| `OpenAiRequestMessages.kt` | 加了两个注入调用 | 保留 |
+| `SettingsScreen.kt` | 加了 section_purge；删了 section_about | 保留 purge 段，上游若重加 about 则再删 |
+| `AgentAppRoot.kt` | 加了 5 个 purge 路由 | 保留 |
+| `AgentAppShell.kt` | 加了 onOpenPurge 参数与长按按钮 | 保留 |
+| `AppRoute.kt` | 加了 5 个路由 | 保留 |
+| `AndroidManifest.xml` | 加了 All In 组件 | 保留 |
+| `strings.xml` | 加了 96 个 purge_* 键 | 保留 |
+
+### 8.2 更新内嵌的 All In
+
+```bash
+# 1) 拉新版源码
+curl -sL -o new.zip "https://github.com/xunianooo/All-in/releases/download/<新tag>/All-in-<新tag>-<build>-src.zip"
+unzip -q new.zip -d allin-new
+
+# 2) 覆盖 Java 源码（保留我们改过的 3 处！见 8.3）
+rm -rf app/src/main/java/com/gaeul app/src/main/java/fi
+cp -a allin-new/app/src/main/java/com/gaeul app/src/main/java/
+cp -a allin-new/app/src/main/java/fi app/src/main/java/
+
+# 3) 覆盖 assets
+cp -a allin-new/app/src/main/assets/. app/src/main/assets/
+
+# 4) 重新打内嵌补丁（见 8.3）
+
+# 5) 编译
+/tmp/build.sh :app:assembleCoexist
+```
+
+### 8.3 每次覆盖后必须重新打的 3 处内嵌补丁
+
+**补丁 1：包名通用化**
+
+```java
+// app/src/main/java/com/gaeul/allin/MainActivity.java
+// 替换：private static final String ETA_PKG = "io.github.mangi.eta";
+// 为：
+private final String etaPackage() { return getPackageName(); }
+// 并把所有 ETA_PKG 引用改成 etaPackage()
+```
+
+**补丁 2：堵死自更新**
+
+```java
+// MainActivity.java 的 NativeBridge 里
+public void checkAppUpdate(boolean manual) {
+    if(!bridgeAllowed())return;
+    final android.webkit.WebView view=webView;final long generation=bridgePageGeneration();
+    updateResult(view,generation,embeddedUpdateState());
+}
+public void dismissAppUpdate(String key) { }
+public boolean openAppUpdatePage() { return false; }
+private com.gaeul.allin.json.JSONObject embeddedUpdateState() {
+    com.gaeul.allin.json.JSONObject o=new com.gaeul.allin.json.JSONObject();
+    o.put("updateAvailable",false);o.put("showPrompt",false);o.put("busy",false);
+    o.put("error","");o.put("currentVersion","内嵌版");o.put("latestVersion","");
+    return o;
+}
+```
+
+```javascript
+// assets/dashboard.html
+// 去掉 DOMContentLoaded 里的 requestAppUpdate(false)
+window.addEventListener('DOMContentLoaded',()=>{/* embedded: no auto update check */
+// 周期调度改 no-op
+function scheduleAppUpdateCycle(s){return;/* embedded disabled */
+```
+
+**补丁 3：删除保活体系**
+
+按第六节 6.2 删 14 个类，并清理 `GatewayService` / `GatewayServer` /
+`PermissionCenter` / `MainActivity` 里的引用。这一步最费工，见 8.4。
+
+### 8.4 删保活时的高风险点
+
+| 文件 | 要保留的（别误删） | 要删的 |
+|---|---|---|
+| `GatewayService.java` | WakeLock/WifiLock 本体（约 L889-972）、HealthProbe 调用、TokenMaintenance 启动 | RecoveryPolicy 引用、KeepAliveScheduler 埋点、BackgroundKeepAlive、停滞检测、repair Intent |
+| `GatewayServer.java` | watchdog 上报端点、`/api/keepalive/repair`、CheckinCenter/TokenMaintenance 全部 | `/api/keepalive/root`、root 守护融合、freeze/upgradePrompt |
+| `PermissionCenter.java` | 普通权限状态 | 无障碍防冻结、精确闹钟、rootKeepAlive、ColorOS 引导 |
+| `MainActivity.java` | 面板全部功能 | `KeepAliveScheduler.cancel`、`BackgroundKeepAlive.setOption`（改成恒 false 保留 JS 接口） |
+
+**删完必须验证**：dex 里 `allin-checkin` / `token-maintenance` 线程名还在
+（说明签到和 Token 没被误删），保活符号为 0。
+
+---
+
+## 九、换机后从零复现（清单）
+
+```bash
+# 1. 环境：Debian chroot + JDK 21 + Android SDK 37
+#    gradle wrapper 9.9.2，需 /tmp/build.sh 处理 mount
+
+# 2. 拉宿主
+git clone --depth 1 https://github.com/ZhengNan-dev/eta-flat.git && cd eta-flat
+git fetch --unshallow origin
+git remote add bxdj https://github.com/Bxdj99/Eta-por.git
+
+# 3. 拉 All In 源码包
+curl -sL -o src.zip "https://github.com/xunianooo/All-in/releases/download/1.3.1-test/All-in-1.3.1-test-264-src.zip"
+unzip -q src.zip -d allin-src
+
+# 4. 复制源码/assets/资源（第四节）
+
+# 5. 打三处内嵌补丁（第八节 8.3）
+
+# 6. 删保活体系（第六节 6.2 + 8.4）
+
+# 7. 加 Purge（第五节）
+
+# 8. 加 gradle 依赖、R import、EmbeddedGateway、EtaApp 接线
+
+# 9. 编译
+/tmp/build.sh :app:assembleCoexist
+
+# 10. 安装
+cp app/build/outputs/apk/coexist/Eta-v4.3.0-coexist.apk /data/local/tmp/eta.apk
+pm install -r -d /data/local/tmp/eta.apk
+```
+
+或者：直接从 `https://github.com/Bxdj99/Eta-por` 的 `por-allin-purge` 分支拉，
+所有改动都在里面，跳过 4-8 步，只做第 9-10 步。
