@@ -13,8 +13,7 @@ description: Eta Flat 内嵌 All In 网关与 ETA-purge 的完整移植、构建
 # 成品分支（所有内嵌改动都在这，最快路径）
 git clone -b por-allin-purge https://github.com/Bxdj99/Eta-por.git eta-flat
 cd eta-flat
-echo "sdk.dir=/workspace/android-sdk" > local.properties
-/tmp/build.sh :app:assembleCoexist
+./scripts/build-inline.sh :app:assembleCoexist   # 脚本在仓库里，换机后自带
 ```
 
 | 项 | 值 |
@@ -26,6 +25,7 @@ echo "sdk.dir=/workspace/android-sdk" > local.properties
 | 本地工作目录 | `/workspace/eta-flat` |
 | 仓库内完整手册 | `docs/INLINE-PORT.md`（434 行，比本 Skill 更细） |
 | 本 Skill 源文件 | `/workspace/eta-inline-port-skill/SKILL.md` |
+| **构建脚本** | `scripts/build-inline.sh`（随仓库分发，换机自带） |
 
 **如果本地 `/workspace/eta-flat` 不存在或代码不全，永远先从仓库拉，不要凭记忆重建。**
 
@@ -372,20 +372,24 @@ Gradle 9.x 在 chroot 报 `Failed to create directory .../daemon/9.9.2`，
 
 **必须同进程先 mount 再 exec**：
 
-```bash
-#!/bin/bash
-# /tmp/build.sh
-mount --bind / / 2>/dev/null || true
-cd /workspace/eta-flat
-export GRADLE_USER_HOME=/root/.gradle
-export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-arm64
-export PATH=$JAVA_HOME/bin:$PATH
-exec ./gradlew "$@" --offline
-```
+**构建脚本已随仓库分发**：`scripts/build-inline.sh`（不用再手写 /tmp/build.sh，
+换机后它就在仓库里）。脚本自动：mount --bind / /、探测 SDK 写 local.properties、
+探测 JDK、exec gradlew --offline。
 
 ```bash
-/tmp/build.sh :app:assembleCoexist     # coexist 变体
-/tmp/build.sh :app:assembleRelease     # 主包
+cd /workspace/eta-flat
+./scripts/build-inline.sh :app:assembleCoexist   # coexist 变体
+./scripts/build-inline.sh :app:assembleRelease   # 主包
+```
+
+脚本核心（若需手写，照这个来）：
+
+```bash
+mount --bind / / 2>/dev/null || true
+export GRADLE_USER_HOME=/root/.gradle
+export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-arm64   # 21 也行
+export PATH="$JAVA_HOME/bin:$PATH"
+exec ./gradlew "$@" --offline
 ```
 
 **安装坑**：`/storage/emulated/0` 是 fuse，system_server 读不了。
@@ -490,8 +494,8 @@ implementation("org.nanohttpd:nanohttpd:2.3.1")
 implementation("com.github.luben:zstd-jni:1.5.7-28@aar")
 ```
 
-补 R 引用：All In 的 `GatewayService.java` / `GatewayTileService.java` 要
-`import io.github.mangi.eta.R;`。
+补 R 引用：删保活后只剩 `GatewayService.java` 需要
+`import io.github.mangi.eta.R;`（GatewayTileService 已在补丁3删除）。
 
 补 assets：43 个文件（`dashboard.html` / `default_config.json` /
 `default_quirks.json` / `provider-icons/` / `licenses/`）——漏了会
@@ -529,7 +533,7 @@ cp -a allin-new/app/src/main/java/com/gaeul app/src/main/java/
 cp -a allin-new/app/src/main/java/fi app/src/main/java/
 cp -a allin-new/app/src/main/assets/. app/src/main/assets/
 # 然后重打第 6 节三处补丁 + 第 4 节入口接线
-/tmp/build.sh :app:assembleCoexist
+./scripts/build-inline.sh :app:assembleCoexist
 ```
 
 ---
@@ -584,8 +588,7 @@ dumpsys package io.github.mangi.eta.coexist | grep -E "versionName|lastUpdateTim
 # 最快路径（推荐）：直接拉成品分支
 git clone -b por-allin-purge https://github.com/Bxdj99/Eta-por.git eta-flat
 cd eta-flat
-echo "sdk.dir=/workspace/android-sdk" > local.properties
-/tmp/build.sh :app:assembleCoexist
+./scripts/build-inline.sh :app:assembleCoexist   # 脚本在仓库里，换机后自带
 cp app/build/outputs/apk/coexist/*.apk /data/local/tmp/eta.apk
 pm install -r -d /data/local/tmp/eta.apk
 ```
