@@ -20,7 +20,7 @@ echo "sdk.dir=/workspace/android-sdk" > local.properties
 | 项 | 值 |
 |---|---|
 | **成品仓库** | `https://github.com/Bxdj99/Eta-por` |
-| **成品分支** | `por-allin-purge`（已推送，commit d3c03911） |
+| **成品分支** | `por-allin-purge`（已推送，取分支最新即可，不要记死 commit 号） |
 | 宿主上游 | `https://github.com/ZhengNan-dev/eta-flat`（remote=origin） |
 | All In 上游 | `https://github.com/xunianooo/All-in` Releases |
 | 本地工作目录 | `/workspace/eta-flat` |
