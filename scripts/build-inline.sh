@@ -12,7 +12,7 @@ mount --bind / / 2>/dev/null || true
 
 # SDK 路径：优先 local.properties，其次环境变量，最后探测常见位置
 if [ ! -f local.properties ]; then
-    for sdk in /workspace/android-sdk /opt/android-sdk "$ANDROID_HOME" "$ANDROID_SDK_ROOT"; do
+    for sdk in /workspace/android-sdk /opt/android-sdk "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" /usr/lib/android-sdk; do
         if [ -n "$sdk" ] && [ -d "$sdk/platforms" ]; then
             echo "sdk.dir=$sdk" > local.properties
             break
