@@ -536,6 +536,9 @@ cp -a allin-new/app/src/main/assets/. app/src/main/assets/
 ./scripts/build-inline.sh :app:assembleCoexist
 ```
 
+**完整 10 步重建顺序（拉最新上游 + 功能跟现在一样）见仓库
+`docs/INLINE-PORT.md` 第十节。定位靠符号名不靠行号，上游版本越新行号越会变。**
+
 ---
 
 ## 9. 验证方法

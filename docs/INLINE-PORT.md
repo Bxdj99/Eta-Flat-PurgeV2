@@ -116,8 +116,8 @@ okhttp 用宿主已有的（版本不同但 API 兼容）。
 All In 代码在独立包时用自己的 R，并入宿主后要改用宿主 R。涉及文件：
 
 ```java
+// 删保活后只剩 GatewayService.java 需要补 R（GatewayTileService 已在补丁3删除）
 // app/src/main/java/com/gaeul/allin/GatewayService.java
-// app/src/main/java/com/gaeul/allin/GatewayTileService.java
 package com.gaeul.allin;
 
 import io.github.mangi.eta.R;   // ← 补这行
@@ -268,7 +268,7 @@ Gradle 9.x 在 chroot 下报 `Failed to create directory .../daemon/9.9.2`，
 
 ```bash
 #!/bin/bash
-# /tmp/build.sh
+# 构建脚本 scripts/build-inline.sh
 mount --bind / / 2>/dev/null || true
 cd /workspace/eta-flat
 export GRADLE_USER_HOME=/root/.gradle
@@ -280,8 +280,8 @@ exec ./gradlew "$@" --offline
 ### 7.2 构建命令
 
 ```bash
-/tmp/build.sh :app:assembleCoexist        # coexist 变体（io.github.mangi.eta.coexist）
-/tmp/build.sh :app:assembleRelease        # 主包（io.github.mangi.eta）
+./scripts/build-inline.sh :app:assembleCoexist        # coexist 变体（io.github.mangi.eta.coexist）
+./scripts/build-inline.sh :app:assembleRelease        # 主包（io.github.mangi.eta）
 ```
 
 产物：`app/build/outputs/apk/coexist/Eta-v4.3.0-coexist.apk`
@@ -336,7 +336,7 @@ cp -a allin-new/app/src/main/assets/. app/src/main/assets/
 # 4) 重新打内嵌补丁（见 8.3）
 
 # 5) 编译
-/tmp/build.sh :app:assembleCoexist
+./scripts/build-inline.sh :app:assembleCoexist
 ```
 
 ### 8.3 每次覆盖后必须重新打的 3 处内嵌补丁
@@ -401,7 +401,7 @@ function scheduleAppUpdateCycle(s){return;/* embedded disabled */
 
 ```bash
 # 1. 环境：Debian chroot + JDK 21 + Android SDK 37
-#    gradle wrapper 9.9.2，需 /tmp/build.sh 处理 mount
+#    gradle wrapper 9.9.2，需 ./scripts/build-inline.sh 处理 mount
 
 # 2. 拉宿主
 git clone --depth 1 https://github.com/ZhengNan-dev/eta-flat.git && cd eta-flat
@@ -423,7 +423,7 @@ unzip -q src.zip -d allin-src
 # 8. 加 gradle 依赖、R import、EmbeddedGateway、EtaApp 接线
 
 # 9. 编译
-/tmp/build.sh :app:assembleCoexist
+./scripts/build-inline.sh :app:assembleCoexist
 
 # 10. 安装
 cp app/build/outputs/apk/coexist/Eta-v4.3.0-coexist.apk /data/local/tmp/eta.apk
@@ -432,3 +432,109 @@ pm install -r -d /data/local/tmp/eta.apk
 
 或者：直接从 `https://github.com/Bxdj99/Eta-por` 的 `por-allin-purge` 分支拉，
 所有改动都在里面，跳过 4-8 步，只做第 9-10 步。
+
+---
+
+## 十、从最新上游重建「同款功能」的标准流程（换手机/版本升级用）
+
+### 10.0 先分清两个目标
+
+| 目标 | 做法 | 结果 |
+|---|---|---|
+| **代码和功能跟现在一样**（换手机恢复） | 直接 `git clone -b por-allin-purge https://github.com/Bxdj99/Eta-por.git`，跳到本节末尾编译 | 100% 一致，最省事 |
+| **上游用最新版，功能跟现在一样**（升级重建） | 按 10.1–10.6 走：拉最新宿主 + 最新 All In，重打全部补丁 | 功能一致，版本更新 |
+
+用户口径：**上游一律拉最新，然后重新打补丁，功能要和现在一样。**
+所以下面按第二种写，顺序不能乱。
+
+### 10.1 拉最新宿主 Eta Flat
+
+```bash
+git clone https://github.com/ZhengNan-dev/eta-flat.git eta-flat
+cd eta-flat
+git fetch --unshallow origin 2>/dev/null || true
+git checkout feat/chat-flat-rich-ui      # 或上游当前主分支
+git remote add bxdj https://github.com/Bxdj99/Eta-por.git
+```
+
+当前基线（2026-12-10）：宿主 tag `v4.3.0` = commit `fffb5239208adae89ed6677dca8f34c6cd5df139`。
+上游更新后以新 HEAD 为准。
+
+### 10.2 拉最新 All In 源码包
+
+```bash
+# 查最新 release（一定要 *-src.zip，不要用 APK：APK 被 R8 混淆，没法维护）
+curl -sL "https://api.github.com/repos/xunianooo/All-in/releases/latest" | grep browser_download_url
+# 下载 <新tag>/All-in-<新tag>-<build>-src.zip
+curl -sL -o src.zip "<上面查到的 src.zip 地址>"
+unzip -q src.zip -d allin-src
+```
+
+当前基线：All In `1.3.1-test` / Build 264，src.zip SHA256
+`c54b01250d0545189b6b4ab8fd32e926fad8eaff95617938d682dd748b3a14cf`。
+上游更新后以新 release 为准。
+
+### 10.3 复制源码和资源
+
+```bash
+# 注意 com/gaeul 目录写法：先 mkdir -p 再 cp -a /. 避免目录嵌套出错
+mkdir -p app/src/main/java/com/gaeul
+cp -a allin-src/app/src/main/java/com/gaeul/. app/src/main/java/com/gaeul/
+cp -a allin-src/app/src/main/java/fi app/src/main/java/
+cp -a allin-src/app/src/main/assets/. app/src/main/assets/
+cp allin-src/app/src/main/res/drawable/ic_tile_gateway.xml app/src/main/res/drawable/
+# keepalive_accessibility.xml 不要复制：保活已删
+```
+
+### 10.4 按顺序打补丁（顺序固定，不能跳）
+
+| 步骤 | 动作 | 对应章节 |
+|---|---|---|
+| 1 | 自动任务修复：把 `terminalTools: Boolean = false` 改 `true`（每次都要查） | Skill 第 2 节（本手册未单列，作用同） |
+| 2 | manifest 合并 All In 组件，入口 exported=false 不挂 LAUNCHER；不声明保活组件 | 4.2 |
+| 3 | gradle 加 nanohttpd + zstd-jni 依赖 | 4.3 |
+| 4 | `GatewayService.java` 补 `import io.github.mangi.eta.R;` | 4.4 |
+| 5 | 补丁 1：MainActivity 包名通用化 `etaPackage()` | 8.3 补丁1 |
+| 6 | 补丁 2：堵自更新（Java JS 桥 + dashboard.html 两处） | 8.3 补丁2 |
+| 7 | 补丁 3：删保活 14 类 + 清理 4 个保留文件的引用 + manifest 删 6 组件 | 6.2 / 8.4 |
+| 8 | 网关绑定：`EmbeddedGateway.kt` + `EtaApp.onCreate` 调 `startGateway` + `START_NOT_STICKY` | SKILL 第 4 节 |
+| 9 | Purge：assets 31 文件 + 3 个 Kotlin 类 + 5 个面板页 + 路由 | 第五节 / SKILL 第 3 节 |
+| 10 | 删关于功能（section_about + AppUpdateManager/EtaFlatLinks + 红点链 + 字符串） | 6.4 |
+
+**注意**：上游版本越新，7/8/9 步的代码行号会变。定位靠符号名（类名/方法名/
+字符串），不要靠行号。拿到新源码后先 grep 一遍：
+
+```bash
+grep -rn "KeepAliveScheduler\|RootKeepAlive\|BackgroundKeepAlive\|RecoveryPolicy" app/src/main/java/com/gaeul --include='*.java'
+grep -rn "START_STICKY" app/src/main/java/com/gaeul/allin/GatewayService.java
+grep -n "terminalTools: Boolean" app/src/main/kotlin/io/github/mangi/eta/agent/model/provider/AgentModelClient.kt
+```
+
+### 10.5 编译和验证
+
+```bash
+./scripts/build-inline.sh :app:assembleCoexist
+```
+
+然后跑第九节全部验证命令（SKILL 第 9 节）。**任何一条不满足就说明补丁没打全**：
+保活符号必须为 0、`allin-checkin`/`token-maintenance` 线程名必须在。
+
+### 10.6 换手机但用当前版本（最快）
+
+```bash
+git clone -b por-allin-purge https://github.com/Bxdj99/Eta-por.git eta-flat
+cd eta-flat
+./scripts/build-inline.sh :app:assembleCoexist
+cp app/build/outputs/apk/coexist/*.apk /data/local/tmp/eta.apk
+pm install -r -d /data/local/tmp/eta.apk
+```
+
+这条路径不需要拉上游、不需要打补丁，因为成品仓库里已经全做完了。
+
+### 10.7 一句话总结给用户
+
+> 你说"一说就能编译一样的"——记住三件事就够了：
+> ① 要快就拉成品分支 `por-allin-purge`；
+> ② 要升级就拉两个最新上游，按 10.4 的 10 步顺序重打补丁；
+> ③ 编译永远用仓库自带的 `./scripts/build-inline.sh`，别写临时脚本。
+> 详细代码和坑都在本手册和 Skill `eta-inline-allin-purge` 里。
