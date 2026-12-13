@@ -49,7 +49,7 @@ final class NativeAnthropicStream extends InputStream implements fi.iki.elonen.A
         final GatewayServer.StreamUnmask unmask;
         Block(String type, PrivacyMasker.Session session) {
             this.type = type;
-            this.unmask = new GatewayServer.StreamUnmask(session);
+            this.unmask = new GatewayServer.StreamUnmask(session, "tool_use".equals(type));
         }
     }
     NativeAnthropicStream(InputStream upstream, PrivacyMasker.Session session, Listener listener, Runnable closeAction) {
@@ -218,7 +218,7 @@ final class NativeAnthropicStream extends InputStream implements fi.iki.elonen.A
         byte[] prefix = null;
         if ("error".equals(type)) {
             this.failureReason = "upstream_explicit_error";
-            finished = true; stopReason = false; complete(false);
+            finished = true; stopReason = false;
         } else if ("ping".equals(type)) {
             // Ping may occur at any point.
         } else if ("message_start".equals(type)) {
@@ -268,6 +268,10 @@ final class NativeAnthropicStream extends InputStream implements fi.iki.elonen.A
                         && !"signature_delta".equals(kind)) hasToolOrRefusal = true;
                 if (field != null) {
                     String before = string(delta, field);
+                    if ("input_json_delta".equals(kind)) {
+                        StreamLoopGuard.Trip trip = loopGuard.arguments("block:" + obj.optInt("index"), before, true);
+                        if (trip != null) throw new LoopDetectedException(trip.diagnosticMessage());
+                    }
                     if ("text_delta".equals(kind) && !before.isEmpty()) {
                         hasText = true;
                         checkLoop(null, before);
@@ -309,6 +313,7 @@ final class NativeAnthropicStream extends InputStream implements fi.iki.elonen.A
             }
         }
         if (listener != null) try { listener.onEvent(obj); } catch (RuntimeException ignored) { }
+        if ("error".equals(type)) complete(false);
         byte[] result = changed ? rewrite(lines, obj) : raw;
         if (prefix != null) { byte[] combined = new byte[prefix.length + result.length]; System.arraycopy(prefix, 0, combined, 0, prefix.length); System.arraycopy(result, 0, combined, prefix.length, result.length); result = combined; }
         return result;

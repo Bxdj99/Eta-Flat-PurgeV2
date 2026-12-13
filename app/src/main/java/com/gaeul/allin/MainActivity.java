@@ -26,6 +26,7 @@ import java.lang.reflect.Method;
 public class MainActivity extends Activity {
     private static final String PREFS_NAME = "magpie_prefs";
     private static final String PREF_GATEWAY_ENABLED = "gateway_enabled";
+    private static final String PREF_PANEL_MOTION_MODE = "panel_motion_mode";
     private static final int GATEWAY_PORT = 3425;
 
     private WebView webView;
@@ -78,12 +79,9 @@ public class MainActivity extends Activity {
                     ? (AccountTransferController.PendingExport)retained:null,exportName);
         applySystemBarsInternal(isSystemDark());
         GatewayPort.init(this);
-
         // 按用户上次的开关选择决定是否自动启动网关（默认开启）
         if (isGatewayEnabledPref()) {
             startGatewayService();
-            // 打开 App 是唯一保证「进程此刻没被冻结」的时刻，顺手把周期自检续上
-            // embedded: no separate keep-alive
         }
 
         // 让 LocalBridge 能读到网关口令（config.json 在 filesDir 下）
@@ -307,6 +305,8 @@ public class MainActivity extends Activity {
                 if (view != webView || bridgeDestroyed || isFinishing() || isDestroyed()) return;
                 currentPageUrl = url == null ? "" : url;
                 notifySystemTheme(view);
+                if (bridgeAllowed()) view.evaluateJavascript(
+                        "window.__restorePanelMotionMode&&window.__restorePanelMotionMode();", null);
                 updateWebStatusBarInset();
                 pushGatewayStateToWeb();
                 postPanelRefresh(view, () -> {
@@ -425,6 +425,15 @@ public class MainActivity extends Activity {
 
         setContentView(webView);
         webView.requestApplyInsets();
+    }
+
+    private static boolean isPanelMotionMode(String mode) {
+        return "reduced".equals(mode) || "standard".equals(mode);
+    }
+
+    private String panelMotionMode() {
+        String mode = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(PREF_PANEL_MOTION_MODE, "");
+        return isPanelMotionMode(mode) ? mode : "";
     }
 
     /** 系统当前是否深色模式 */
@@ -590,9 +599,26 @@ public class MainActivity extends Activity {
             updateResult(view,generation,embeddedUpdateState());
         }
         @android.webkit.JavascriptInterface
-        public void dismissAppUpdate(String key) { /* no-op：内嵌版不弹更新 */ }
+        public void dismissAppUpdate(String key) { /* no-op */ }
         @android.webkit.JavascriptInterface
         public boolean openAppUpdatePage() { return false; }
+
+        @android.webkit.JavascriptInterface
+        public String getPanelMotionMode() {
+            return bridgeAllowed() ? panelMotionMode() : "";
+        }
+
+        @android.webkit.JavascriptInterface
+        public boolean savePanelMotionMode(String mode, boolean migrate) {
+            if (!isPanelMotionMode(mode)) return false;
+            synchronized (MainActivity.this) {
+                if (!bridgeAllowed()) return false;
+                if (migrate && !panelMotionMode().isEmpty()) return true;
+                return getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                        .putString(PREF_PANEL_MOTION_MODE, mode).commit();
+            }
+        }
+
         private com.gaeul.allin.json.JSONObject embeddedUpdateState() {
             com.gaeul.allin.json.JSONObject o=new com.gaeul.allin.json.JSONObject();
             o.put("updateAvailable",false);o.put("showPrompt",false);o.put("busy",false);
@@ -700,8 +726,8 @@ public class MainActivity extends Activity {
             int port = GatewayService.lanManagementPort();
             if (port == 0) return false;
             String key = GatewayManagementCredential.get();
-            String ip = GatewayServer.getLocalIpAddress();
-            if (key.isEmpty() || ip == null || ip.isEmpty() || "127.0.0.1".equals(ip)) return false;
+            String ip = GatewayLanAddress.find(MainActivity.this);
+            if (key.isEmpty() || ip.isEmpty()) return false;
             return copyTextInternal("http://" + ip + ":" + port + "/#manage=" + key, true);
         }
 
@@ -1308,7 +1334,6 @@ public class MainActivity extends Activity {
         try {
             SharedPreferences sp = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
             sp.edit().putBoolean(PREF_GATEWAY_ENABLED, enabled).apply();
-            // embedded: no root keep-alive
         } catch (Throwable ignored) {}
     }
 

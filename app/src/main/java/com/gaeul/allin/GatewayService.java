@@ -1,7 +1,5 @@
 package com.gaeul.allin;
 
-import io.github.mangi.eta.R;
-
 import android.app.*;
 import android.content.Context;
 import android.content.Intent;
@@ -695,7 +693,8 @@ public class GatewayService extends Service {
                 flags
             );
 
-            String ip = GatewayServer.getLocalIpAddress();
+            String ip = GatewayLanAddress.find(this);
+            if (ip.isEmpty()) ip = "127.0.0.1";
 
             Notification.Builder builder = null;
             if (Build.VERSION.SDK_INT >= 26) {
@@ -721,7 +720,7 @@ public class GatewayService extends Service {
 
             builder.setContentTitle("⚡ All In 网关运行中")
                     .setContentText("监听: " + ip + ":" + effectivePort(this) + " | 隐私脱敏已就绪")
-                    .setSmallIcon(R.drawable.ic_tile_gateway)
+                    .setSmallIcon(io.github.mangi.eta.R.drawable.ic_tile_gateway)
                     .setContentIntent(pendingIntent);
 
             Notification notification = builder.build();
@@ -1012,11 +1011,10 @@ public class GatewayService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        // 内嵌版：网关与 Eta 进程同生共死，进程被杀后不要被系统重建。
         boolean manual = intent != null && intent.getBooleanExtra(EXTRA_MANUAL_START, false);
         if (manual && checkQueued.get()) scheduleManualFollowup();
         else enqueue(manual ? "manual" : "start");
-        return START_NOT_STICKY;
+        return START_NOT_STICKY; // embedded: 随 Eta 进程同生共死
     }
 
     @Override public void onTaskRemoved(Intent rootIntent) {

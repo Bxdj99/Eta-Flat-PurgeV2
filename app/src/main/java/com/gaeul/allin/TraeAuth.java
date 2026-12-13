@@ -16,6 +16,9 @@ public final class TraeAuth {
     public static final String AUTH_HOST="https://api.trae.cn", MODEL_HOST="https://trae-api-cn.mchost.guru";
     private static final String PATH="/trae/api/v3/oauth/ExchangeToken", BRAND="ASUS TUF Gaming A15 FA507RM_FA507RM";
     private static final int MAX=2*1024*1024;
+    // Batch replies include prompt and capability data repeated across functions.
+    private static final int MAX_BATCH_CATALOG=4*1024*1024;
+    static final long IDE_CATALOG_TIMEOUT_MS=8000;
     private static int flows;
     private static final ScheduledThreadPoolExecutor DEADLINES=new ScheduledThreadPoolExecutor(1,new ThreadFactory(){public Thread newThread(Runnable r){Thread t=new Thread(r,"trae-http-deadline");t.setDaemon(true);return t;}});
     static { DEADLINES.setRemoveOnCancelPolicy(true); }
@@ -36,7 +39,58 @@ public final class TraeAuth {
         x=x.replaceFirst("(\\.[0-9]{3})[0-9]+", "$1"); if(x.endsWith("Z"))x=x.substring(0,x.length()-1)+"+0000"; else x=x.substring(0,x.length()-3)+x.substring(x.length()-2);
         for(String pattern:new String[]{"yyyy-MM-dd'T'HH:mm:ss.SSSZ","yyyy-MM-dd'T'HH:mm:ssZ"}) { SimpleDateFormat f=new SimpleDateFormat(pattern,Locale.US); f.setLenient(false); ParsePosition pos=new ParsePosition(0); Date d=f.parse(x,pos); if(d!=null && pos.getIndex()==x.length())return d.getTime(); } return 0;
     }
-    static long tokenExpiry(JSONObject data,String token) { long n=expiry(data.opt("TokenExpireAt")); if(n==0)n=expiry(data.opt("tokenExpireAt")); if(n!=0)return n; try{String[] parts=token.split("\\.");String b=parts[1].replace('-','+').replace('_','/');while(b.length()%4!=0)b+="=";return expiry(new JSONObject(new String(TraeDevice.unb64(b),StandardCharsets.UTF_8)).opt("exp"));}catch(Exception ignored){return 0;} }
+    static long tokenExpiry(JSONObject data,String token) { long n=expiry(data.opt("TokenExpireAt")); if(n==0)n=expiry(data.opt("tokenExpireAt")); if(n!=0)return n; try{return expiry(tokenClaims(token).opt("exp"));}catch(Exception ignored){return 0;} }
+    private static final long REFRESH_LEAD_MS = TimeUnit.DAYS.toMillis(1);
+
+    private static long refreshEnd(JSONObject result, String fallback, long now) {
+        Object value = result.opt("RefreshExpireAt");
+        if (value == null || value == JSONObject.NULL) value = result.opt("refreshExpireAt");
+        if (value == null || value == JSONObject.NULL) value = fallback;
+        long expires = expiry(value);
+        return expires > now ? expires : 0L;
+    }
+
+    private static void recordRefreshWindow(JSONObject next, JSONObject previous, long namedEnd, long now) {
+        boolean sameTicket = previous != null && next.optString("refresh").equals(previous.optString("refresh"));
+        long oldEnd = sameTicket ? previous.optLong("refreshExpiresAt", 0) : 0;
+        long end = namedEnd > 0 ? namedEnd : oldEnd;
+        if (end <= 0) {
+            next.remove("refreshExpiresAt");
+            next.remove("refreshLead");
+            next.remove("refreshEndSettled");
+            return;
+        }
+        long lead = sameTicket && end == oldEnd ? previous.optLong("refreshLead", 0) : 0;
+        if (lead <= 0) lead = Math.min(REFRESH_LEAD_MS, Math.max(1L, (end - now) / 2L));
+        next.put("refreshExpiresAt", end).put("refreshLead", lead)
+                .put("refreshEndSettled", sameTicket && oldEnd > 0 && end <= oldEnd
+                        && (previous.optBoolean("refreshEndSettled", false) || refreshEndDue(previous, now)));
+    }
+
+    static boolean refreshEndDue(JSONObject account, long now) {
+        long end = account.optLong("refreshExpiresAt", 0);
+        long lead = account.optLong("refreshLead", REFRESH_LEAD_MS);
+        if (lead <= 0 || lead > REFRESH_LEAD_MS) lead = REFRESH_LEAD_MS;
+        return end > 0 && !account.optBoolean("refreshEndSettled", false) && end - now <= lead;
+    }
+
+    private static JSONObject tokenClaims(String token) throws Exception {
+        String b=token.split("\\.",3)[1].replace('-','+').replace('_','/');
+        while(b.length()%4!=0)b+="=";
+        return new JSONObject(new String(TraeDevice.unb64(b),StandardCharsets.UTF_8));
+    }
+
+    static boolean supportsIdeCatalog(JSONObject account) {
+        try { consumerAuthHost(account.optString("authHost")); }
+        catch(Failure unsupported) { return false; }
+        try {
+            JSONObject claims=tokenClaims(account.optString("token"));
+            Object scope=claims.opt("scope");
+            JSONObject data=claims.optJSONObject("data");
+            if(!(scope instanceof String) && data!=null)scope=data.opt("scope");
+            return !"saas".equalsIgnoreCase(String.valueOf(scope));
+        } catch(Exception opaqueToken) { return true; }
+    }
     private static String businessCode(JSONObject o) { if(o==null)return ""; JSONObject m=o.optJSONObject("ResponseMetadata"); if(m==null)m=o.optJSONObject("responseMetadata"); JSONObject e=m==null?null:m.optJSONObject("Error"); if(e==null&&m!=null)e=m.optJSONObject("error"); if(e!=null){String c=text(e,"Code","code");if(!c.isEmpty())return c;} String c=text(o,"Code","code"); if(!c.isEmpty())return c; JSONObject r=o.optJSONObject("Result");if(r==null)r=o.optJSONObject("result");return r==null?"":text(r,"Code","code"); }
 
     private TraeAuth() {}
@@ -44,10 +98,15 @@ public final class TraeAuth {
     private static String text(JSONObject o,String a,String b) { String s=o.optString(a,""); return s.isEmpty()?o.optString(b,""):s; }
     private static JSONObject copy(JSONObject o) throws Exception { return new JSONObject(o.toString()); }
     public static Map<String,String> headers(JSONObject a) {
+        return headers(a,false);
+    }
+
+    static Map<String,String> headers(JSONObject a,boolean ide) {
+        String version=ide?"3.4.30":"0.1.69", code=ide?"20261201":"20260917";
         Map<String,String> h=new LinkedHashMap<>(); String token=a.optString("token","");
         h.put("Content-Type","application/json"); h.put("Authorization","Cloud-IDE-JWT "+token); h.put("X-Cloudide-Token",token); h.put("x-ide-token",token);
         h.put("x-uid",a.optString("uid","")); h.put("x-app-id","6eefa01c-1036-4c7e-9ca5-d891f63bfcd8"); h.put("x-device-id",a.optString("deviceId","")); h.put("x-machine-id",a.optString("machineId","")); h.put("x-request-id",UUID.randomUUID().toString());
-        h.put("x-app-version","0.1.69"); h.put("x-app-version-code","20260917"); h.put("x-ide-version","0.1.69"); h.put("x-ide-version-code","20260917"); h.put("x-ide-version-type","stable"); h.put("x-device-cpu","AMD"); h.put("x-device-brand",BRAND); h.put("x-device-type","windows"); h.put("x-os-version","Windows 10"); h.put("x-system-type","Windows"); return h;
+        h.put("x-app-version",version); h.put("x-app-version-code",code); h.put("x-ide-version",version); h.put("x-ide-version-code",code); h.put("x-ide-version-type","stable"); h.put("x-device-cpu","AMD"); h.put("x-device-brand",BRAND); h.put("x-device-type","windows"); h.put("x-os-version","Windows 10"); h.put("x-system-type","Windows"); return h;
     }
     public static final class Failure extends IOException {
         public final String code, diagnostic;
@@ -92,18 +151,23 @@ public final class TraeAuth {
     }
     private static final class Response { int status; JSONObject json; }
     private static Response http(String url,String method,JSONObject body,Map<String,String> headers,NetworkPolicy.Snapshot network,RequestContext ctx) throws Exception {
+        return http(url,method,body,headers,network,ctx,Long.MAX_VALUE,MAX);
+    }
+
+    private static Response http(String url,String method,JSONObject body,Map<String,String> headers,NetworkPolicy.Snapshot network,RequestContext ctx,long deadlineLimit,int responseLimit) throws Exception {
         if(network==null)network=NetworkPolicy.capture();if(ctx!=null)ctx.check();
         String fixture=fixtureBase;if(fixture!=null){URL original=new URL(url);url=fixture+original.getFile();}
-        OutboundLimiter.Result permit=LIMITER.await(Collections.singleton("trae-cn"),ctx==null?System.nanoTime()+20000000000L:ctx.deadlineNanos,ctx);
+        long admissionDeadline=ctx==null?System.nanoTime()+TimeUnit.SECONDS.toNanos(20):ctx.deadlineNanos;
+        OutboundLimiter.Result permit=LIMITER.await(Collections.singleton("trae-cn"),Math.min(admissionDeadline,deadlineLimit),ctx);
         if(permit.ticket==null)throw new Failure("outbound_"+permit.status.name().toLowerCase(Locale.ROOT));
-        long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(20);if(ctx!=null)deadline=Math.min(deadline,ctx.deadlineNanos);
+        long deadline=Math.min(System.nanoTime()+TimeUnit.SECONDS.toNanos(20),deadlineLimit);if(ctx!=null)deadline=Math.min(deadline,ctx.deadlineNanos);
         final TraeHttpTransport wire=new TraeHttpTransport(network,ctx,deadline);
         Runnable close=wire::close;if(ctx!=null)ctx.onClose(close);
         ScheduledFuture<?> timeout=DEADLINES.schedule(close,Math.max(1,deadline-System.nanoTime()),TimeUnit.NANOSECONDS);
         try {
             byte[] request=body==null?null:body.toString().getBytes(StandardCharsets.UTF_8);
             if(request!=null && request.length>MAX)throw new Failure("request_too_large");
-            byte[] data=wire.exchange(url,method,request,headers,MAX,()->permit.ticket.markSent());
+            byte[] data=wire.exchange(url,method,request,headers,responseLimit,()->permit.ticket.markSent());
             Response r=new Response();r.status=wire.status;
             try {com.gaeul.allin.json.JSONTokener parser=new com.gaeul.allin.json.JSONTokener(new String(data,StandardCharsets.UTF_8));Object value=parser.nextValue();r.json=value instanceof JSONObject && parser.nextClean()==0?(JSONObject)value:null;}
             catch(Exception malformed){r.json=null;}
@@ -144,7 +208,10 @@ public final class TraeAuth {
         for(int i=0;i<2;i++) { JSONObject b=new JSONObject(); b.put("ClientID",clients[i]); b.put("ClientSecret",""); b.put("RefreshToken",refresh); b.put("DeviceInfo",deviceInfo(account,platforms[i],versions[i])); try { b.put("DeviceProof",TraeDevice.proofOf(PATH,clients[i],refresh,account.optString("devicePrivateKey"))); } catch(Exception invalid) { throw new Failure("device_proof_failed"); } b.put("IDEVersion",versions[i]);
             Map<String,String> h=new LinkedHashMap<>(); h.put("Content-Type","application/json"); if(!account.optString("token","").isEmpty())h.put("Authorization","Cloud-IDE-JWT "+account.optString("token"));
             Response r; try { r=http(authHost+PATH,"POST",b,h,network,ctx); } catch(Failure failure) { if(failure.code.equals("response_too_large"))throw new Failure("outcome_unknown","RESPONSE_TOO_LARGE"); throw failure; } JSONObject result=r.json==null?null:r.json.optJSONObject("Result"); if(result==null && r.json!=null)result=r.json.optJSONObject("result"); String token=result==null?"":text(result,"Token","token");
-            if(r.status>=200 && r.status<300 && !token.isEmpty() && (businessCode(r.json).isEmpty() || "0".equals(businessCode(r.json)))) { JSONObject out=copy(account); out.put("token",token); String next=text(result,"RefreshToken","refreshToken"); out.put("refresh",next.isEmpty()?refresh:next); long expiry=tokenExpiry(result,token); if(expiry>0)out.put("expires",expiry); out.put("bound",true); out.put("authMode","device"); out.remove("browserSessionVerified"); return out; }
+            if(r.status>=200 && r.status<300 && !token.isEmpty() && (businessCode(r.json).isEmpty() || "0".equals(businessCode(r.json)))) { JSONObject out=copy(account); out.put("token",token); String next=text(result,"RefreshToken","refreshToken"); out.put("refresh",next.isEmpty()?refresh:next); long expiry=tokenExpiry(result,token); if(expiry>0)out.put("expires",expiry); out.put("bound",true); out.put("authMode","device"); out.remove("browserSessionVerified");
+                long now = System.currentTimeMillis();
+                recordRefreshWindow(out, account, refreshEnd(result, null, now), now);
+                return out; }
             // Only a concrete 4xx response or an explicit nonzero business code permits trying the other client.
             if(!token.isEmpty())throw new Failure("outcome_unknown","CONFLICTING_TOKEN_RESPONSE");
             String code=businessCode(r.json); boolean reject=(r.status==400||r.status==401||r.status==403||r.status>=200&&r.status<300) && !code.isEmpty() && !code.equals("0");
@@ -215,6 +282,8 @@ public final class TraeAuth {
             long expiry=tokenExpiry(result,token);if(expiry>0)out.put("expires",expiry);
             out.put("clientId",client);
             out.put("bound",false);out.put("authMode","browser");out.put("browserSessionVerified",true);
+            long now = System.currentTimeMillis();
+            recordRefreshWindow(out, account, refreshEnd(result, null, now), now);
             return out;
         }
         // A successful-looking but incomplete/contradictory exchange may already have spent
@@ -241,8 +310,16 @@ public final class TraeAuth {
         Response r=http(AUTH_HOST+path,method,body,headers(account),network,ctx); if(r.status<200||r.status>=300)throw new Failure("http_"+r.status); if(r.json==null)throw new Failure("invalid_response"); return r.json;
     }
     public static JSONObject modelRequest(JSONObject account,String path,JSONObject body,NetworkPolicy.Snapshot network,RequestContext ctx) throws Exception {
-        if(!"/api/ide/v1/get_detail_param".equals(path)&&!"/api/ide/v1/batch_get_detail_param".equals(path))throw new Failure("invalid_request");
-        Response r=http(MODEL_HOST+path,"POST",body==null?new JSONObject():body,headers(account),network,ctx); if(r.status<200||r.status>=300)throw new Failure("http_"+r.status); if(r.json==null)throw new Failure("invalid_response"); return r.json;
+        return modelRequest(account,path,body,network,ctx,false);
+    }
+
+    static JSONObject modelRequest(JSONObject account,String path,JSONObject body,NetworkPolicy.Snapshot network,RequestContext ctx,boolean ide) throws Exception {
+        boolean batch="/api/ide/v1/batch_get_detail_param".equals(path);
+        if(!batch&&!"/api/ide/v1/get_detail_param".equals(path))throw new Failure("invalid_request");
+        long deadline=ide?System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(IDE_CATALOG_TIMEOUT_MS):Long.MAX_VALUE;
+        Map<String,String> headers=headers(account,ide);
+        headers.put("Accept","application/json");
+        Response r=http(MODEL_HOST+path,"POST",body==null?new JSONObject():body,headers,network,ctx,deadline,batch?MAX_BATCH_CATALOG:MAX); if(r.status<200||r.status>=300)throw new Failure("http_"+r.status); if(r.json==null)throw new Failure("invalid_response"); return r.json;
     }
     static String ugDevice(JSONObject a) throws Exception { String id=a.optString("deviceId",""); if(id.matches("[0-9]{15}"))return id; String uid=a.optString("uid",""); if(id.isEmpty()&&uid.isEmpty())throw new Failure("invalid_device"); byte[] d=MessageDigest.getInstance("SHA-256").digest(("trae-cn-device\0"+id+"\0"+uid).getBytes(StandardCharsets.UTF_8)); byte[] first=Arrays.copyOf(d,15); return new BigInteger(1,first).mod(new BigInteger("900000000000000")).add(new BigInteger("100000000000000")).toString(); }
     private static Map<String,String> ugHeaders(JSONObject a) throws Exception {
@@ -319,6 +396,8 @@ public final class TraeAuth {
             try { JSONObject jwt=new JSONObject(q.get("userJwt")),info=new JSONObject(q.get("userInfo")); String hostValue=q.containsKey("host")?q.get("host"):info.optString("Host",""); String auth=q.containsKey("authHost")?q.get("authHost"):q.containsKey("auth_host")?q.get("auth_host"):text(info,"AuthHost","authHost");
                 if(!consumerCallbackHost(hostValue,false) || !consumerCallbackHost(auth,true))throw new Failure("enterprise_unsupported");
                 JSONObject a=copy(device);a.put("authHost",consumerAuthHost(auth));String client=text(jwt,"ClientID","clientId");if(client.isEmpty())client=q.get("clientId");a.put("clientId",sessionClientId(client));a.put("token",text(jwt,"Token","token"));a.put("refresh",text(jwt,"RefreshToken","refreshToken"));a.put("uid",text(info,"UserID","userId"));a.put("name",text(info,"ScreenName","screenName"));long exp=tokenExpiry(jwt,a.optString("token"));a.put("expires",exp);a.put("bound",false); if(!safeCredential(a,"token")||!safeCredential(a,"refresh"))throw new Failure("missing_credentials");
+                long now = System.currentTimeMillis();
+                recordRefreshWindow(a, null, refreshEnd(jwt, q.get("refreshExpireAt"), now), now);
                 try {
                     RequestContext binding;
                     synchronized(this) {
