@@ -103,6 +103,9 @@ import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec
 import io.github.mangi.eta.agent.overlay.toolDisplayName
+import io.github.mangi.eta.agent.question.AgentUserQuestionToolCatalog
+import io.github.mangi.eta.agent.question.FormattedUserQuestionReply
+import io.github.mangi.eta.agent.question.UserQuestionPromptSpec
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardBorder
@@ -428,6 +431,8 @@ internal fun ChatMessageItem(
     onBranchMessage: (String) -> Unit = {},
     onSelectReplyCandidate: (String, Int) -> Unit = { _, _ -> },
     onEditGeneratedImage: ((String) -> Unit)? = null,
+    onSubmitUserQuestionReply: ((UserQuestionPromptSpec, FormattedUserQuestionReply) -> Unit)? = null,
+    answeredQuestionMessageIds: Set<String> = emptySet(),
     onOpenMessageMenu: ((AgentChatMessageUi) -> Unit)? = null,
     onQuoteSelectedText: ((String, String, String) -> Unit)? = null,
 ) {
@@ -518,15 +523,20 @@ internal fun ChatMessageItem(
             compact = compact,
         )
         is RunTraceMessageUi -> RunTraceRow(message = message, onClick = onRunTraceClick, modifier = modifier)
-        is ToolActivityMessageUi -> if (message.toolName == ImageGenToolCatalog.TOOL_NAME) {
-            GeneratedImageMessageCard(
+        is ToolActivityMessageUi -> when (message.toolName) {
+            ImageGenToolCatalog.TOOL_NAME -> GeneratedImageMessageCard(
                 message = message,
                 assistantOverlay = assistantOverlay,
                 onEditImage = onEditGeneratedImage,
                 modifier = modifier,
             )
-        } else {
-            ToolActivityInline(
+            AgentUserQuestionToolCatalog.TOOL_NAME -> UserQuestionMessageCard(
+                message = message,
+                answeredLaterInChat = message.id in answeredQuestionMessageIds,
+                onSubmitReply = { spec, reply -> onSubmitUserQuestionReply?.invoke(spec, reply) },
+                modifier = modifier,
+            )
+            else -> ToolActivityInline(
                 message = message,
                 onOpenBrowser = onOpenBrowser,
                 showBrowserShortcut = showBrowserShortcut,

@@ -171,10 +171,32 @@ class CrashReportActivity : Activity() {
                 setOnClickListener { onClick() }
             }
 
-        val copyBtn = makeButton(
-            label = getString(R.string.crash_action_copy),
+        val askEtaBtn = makeButton(
+            label = getString(R.string.crash_action_ask_eta),
             bg = accentColor,
             fg = Color.WHITE,
+        ) {
+            CrashReportStore.markUnreadCrashHandled(this)
+            val safeReport = CrashReportStore.sanitizeSensitiveText(reportText).take(3_200)
+            val cm = getSystemService(ClipboardManager::class.java)
+            cm?.setPrimaryClip(ClipData.newPlainText("Eta Flat Crash Report", safeReport))
+            val analyzeIntent = Intent(this, MainActivity::class.java).apply {
+                action = Intent.ACTION_SEND
+                type = "text/plain"
+                putExtra(
+                    Intent.EXTRA_TEXT,
+                    "\$eta-flat-doctor 请帮我分析以下刚刚发生的 Eta Flat 崩溃日志并给出排查建议：\n\n```\n$safeReport\n```",
+                )
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            }
+            startActivity(analyzeIntent)
+            finish()
+        }
+
+        val copyBtn = makeButton(
+            label = getString(R.string.crash_action_copy),
+            bg = secondaryBtnBg,
+            fg = textPrimary,
         ) {
             val cm = getSystemService(ClipboardManager::class.java)
             cm?.setPrimaryClip(ClipData.newPlainText("Eta Flat Crash Report", reportText))
@@ -221,6 +243,7 @@ class CrashReportActivity : Activity() {
                 1f,
             ).apply { bottomMargin = dp(6) },
         )
+        root.addView(askEtaBtn)
         root.addView(copyBtn)
         root.addView(shareBtn)
         root.addView(restartBtn)

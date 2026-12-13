@@ -5,6 +5,7 @@ import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.runtime.ipc.AgentRuntimeWire
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.db.ConversationMessageEntity
+import io.github.mangi.eta.data.model.StartupConversationMode
 import io.github.mangi.eta.ui.model.AgentChatHomeUiState
 import io.github.mangi.eta.ui.model.ConversationHistoryLoadState
 import io.github.mangi.eta.ui.model.UserMessageUi
@@ -117,6 +118,36 @@ class AgentAppStateConversationLoadingTest {
 
         val messages = runBlocking { AgentConversationStore.loadAllMessages(context, "first") }
         assertEquals((0 until 149).map { "first-$it" }, messages.map { it.id })
+    }
+
+    @Test
+    fun startupNewConversationModeOpensEmptyChatWhilePreservingHistoryList() {
+        seed("first" to conversation("first"), "second" to conversation("second"))
+        val state = AgentAppState(
+            context = context,
+            scope = scope,
+            initialStartupMode = StartupConversationMode.NEW_CONVERSATION,
+        )
+
+        assertEquals(null, state.conversationPaneState.selectedConversationId)
+        assertTrue(state.homeState.messages.isEmpty())
+        assertEquals(setOf("first", "second"), state.conversationPaneState.conversations.map { it.id }.toSet())
+    }
+
+    @Test
+    fun batchDeleteConversationsDeletesSelectedAndSkipsActiveRuns() {
+        seed("first" to conversation("first"), "second" to conversation("second"), "third" to conversation("third"))
+        val state = AgentAppState(context, scope)
+        state.registerRunForTest("run-second", "second")
+
+        val result = state.deleteConversations(listOf("first", "second"))
+
+        assertEquals(1, result.deletedCount)
+        assertEquals(1, result.skippedActiveCount)
+        awaitCondition { runBlocking { EtaDatabase.get(context).conversationDao().messageCount("first") == 0 } }
+        assertEquals(3, runBlocking { EtaDatabase.get(context).conversationDao().messageCount("second") })
+        assertEquals(3, runBlocking { EtaDatabase.get(context).conversationDao().messageCount("third") })
+        assertEquals(setOf("second", "third"), state.conversationPaneState.conversations.map { it.id }.toSet())
     }
 
     @Test

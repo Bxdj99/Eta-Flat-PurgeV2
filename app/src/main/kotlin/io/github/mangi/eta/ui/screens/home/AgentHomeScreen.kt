@@ -45,6 +45,8 @@ internal fun AgentHomeScreen(
     onDismissPluginInstall: (String) -> Unit = {},
     pluginMessageActions: List<PluginMessageActionEntry> = emptyList(),
     onRunPluginMessageAction: (PluginMessageActionEntry, String, String, String) -> Unit = { _, _, _, _ -> },
+    emptyContent: (@Composable (Modifier) -> Unit)? = null,
+    inputPlaceholderOverride: String? = null,
     modifier: Modifier = Modifier,
 ) {
     // key 内保持完整分支，避免提前返回遗留无法转换为 DEX 的编译器标记。
@@ -116,6 +118,15 @@ internal fun AgentHomeScreen(
                     onSuggestionClick = { prompt ->
                         onAction(AgentHomeAction.SubmitMessage(prompt))
                     },
+                    onSuggestionPrefill = { prompt ->
+                        onAction(AgentHomeAction.PrefillDraft(prompt))
+                    },
+                    onOpenSuggestionSettings = {
+                        onAction(AgentHomeAction.OpenAppearanceSettings)
+                    },
+                    onOpenTokenUsageDashboard = {
+                        onAction(AgentHomeAction.OpenTokenUsageDashboard)
+                    },
                     onRunTraceClick = { onAction(AgentHomeAction.ExpandRunTrace) },
                     onOpenBrowser = { onAction(AgentHomeAction.OpenBrowser) },
                     hasEarlierMessages = state.hasEarlierMessages,
@@ -124,6 +135,8 @@ internal fun AgentHomeScreen(
                     onLoadEarlierMessages = { onAction(AgentHomeAction.LoadEarlierMessages) },
                     onHistoryViewportChanged = { onAction(AgentHomeAction.HistoryViewportChanged(it)) },
                     isDrawerOpen = isDrawerOpen,
+                    emptyContent = emptyContent,
+                    inputPlaceholderOverride = inputPlaceholderOverride,
                     modifier = modifier,
                 )
             }

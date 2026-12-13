@@ -228,6 +228,7 @@ internal fun ContextUsageStatsPopoverPopup(
     canCompact: Boolean,
     onCompact: () -> Unit,
     onDismissRequest: () -> Unit,
+    onOpenTokenUsageDashboard: (() -> Unit)? = null,
     show: Boolean = true,
     anchor: GlassPopupAnchor? = null,
     anchorContent: (@Composable () -> Unit)? = null,
@@ -414,6 +415,21 @@ internal fun ContextUsageStatsPopoverPopup(
                 cornerRadius = 17.dp,
                 colors = ButtonDefaults.textButtonColorsPrimary(),
                 insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (onOpenTokenUsageDashboard != null) {
+            Spacer(Modifier.height(8.dp))
+            TextButton(
+                text = stringResource(R.string.token_usage_open_dashboard),
+                onClick = {
+                    onDismissRequest()
+                    onOpenTokenUsageDashboard()
+                },
+                minWidth = 0.dp,
+                minHeight = 32.dp,
+                cornerRadius = 16.dp,
+                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
         }

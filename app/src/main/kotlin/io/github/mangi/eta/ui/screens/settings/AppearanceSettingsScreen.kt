@@ -19,14 +19,24 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -55,28 +65,40 @@ import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.model.ChatBackgroundSettings
 import io.github.mangi.eta.data.model.ChatBackgroundType
 import io.github.mangi.eta.data.model.ChatChromeStyle
+import io.github.mangi.eta.data.model.CustomQuickPrompt
 import io.github.mangi.eta.data.model.DEFAULT_INTERFACE_SCALE
+import io.github.mangi.eta.data.model.EmptyStateSuggestionMode
 import io.github.mangi.eta.data.model.MAX_INTERFACE_SCALE
 import io.github.mangi.eta.data.model.MIN_INTERFACE_SCALE
+import io.github.mangi.eta.data.model.StartupConversationMode
 import io.github.mangi.eta.data.model.normalizeInterfaceScale
 import io.github.mangi.eta.data.repository.AppearanceSettingsRepository
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.ScaffoldPage
 import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundStorage
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
+internal fun AppearanceSettingsScreen(
+    onBack: () -> Unit,
+    onOpenAppIconSettings: () -> Unit = {},
+) {
     val context = LocalContext.current
     val appearance = LocalAppearanceSettings.current
     val coroutineScope = rememberCoroutineScope()
@@ -147,6 +169,19 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
         stringResource(R.string.appearance_accent_green),
         stringResource(R.string.appearance_accent_teal),
     )
+    val startupModes = StartupConversationMode.entries
+    val startupModeLabels = listOf(
+        stringResource(R.string.appearance_startup_last_conversation),
+        stringResource(R.string.appearance_startup_new_conversation),
+    )
+    val suggestionModes = EmptyStateSuggestionMode.entries
+    val suggestionModeLabels = listOf(
+        stringResource(R.string.appearance_empty_suggestions_smart),
+        stringResource(R.string.appearance_empty_suggestions_custom),
+        stringResource(R.string.appearance_empty_suggestions_hidden),
+    )
+    var editingPrompt by remember { mutableStateOf<CustomQuickPrompt?>(null) }
+    var showPromptEditor by remember { mutableStateOf(false) }
 
     ScaffoldPage(
         title = stringResource(R.string.appearance_title),
@@ -280,6 +315,18 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                         update { current -> current.copy(enterToSendEnabled = enabled) }
                     },
                 )
+                GlassDropdownPreference(
+                    title = stringResource(R.string.appearance_startup_conversation_mode),
+                    summary = stringResource(R.string.appearance_startup_conversation_mode_summary),
+                    items = startupModeLabels,
+                    selectedIndex = appearance.startupConversationMode.ordinal,
+                    backdrop = currentGlassOverlayBackdrop(),
+                    onSelectedIndexChange = { idx ->
+                        startupModes.getOrNull(idx)?.let { mode ->
+                            update { current -> current.copy(startupConversationMode = mode) }
+                        }
+                    },
+                )
                 if (isRuntimeShaderSupported()) {
                     SwitchPreference(
                         title = stringResource(R.string.appearance_liquid_glass_chrome),
@@ -314,7 +361,224 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                         }
                     },
                 )
+                ArrowPreference(
+                    title = stringResource(R.string.app_icon_settings_title),
+                    summary = stringResource(R.string.app_icon_entry_summary),
+                    onClick = onOpenAppIconSettings,
+                )
             }
+        }
+
+        item(key = "appearance_empty_suggestions") {
+            val backdrop = currentGlassOverlayBackdrop()
+            SmallTitle(text = stringResource(R.string.appearance_group_empty_suggestions))
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                GlassDropdownPreference(
+                    title = stringResource(R.string.appearance_empty_suggestions_mode),
+                    summary = stringResource(R.string.appearance_empty_suggestions_mode_summary),
+                    items = suggestionModeLabels,
+                    selectedIndex = appearance.emptyStateSuggestionMode.ordinal,
+                    backdrop = backdrop,
+                    onSelectedIndexChange = { idx ->
+                        suggestionModes.getOrNull(idx)?.let { mode ->
+                            update { current -> current.copy(emptyStateSuggestionMode = mode) }
+                        }
+                    },
+                )
+                AnimatedVisibility(
+                    visible = appearance.emptyStateSuggestionMode == EmptyStateSuggestionMode.HIDDEN,
+                    enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                    exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+                ) {
+                    SwitchPreference(
+                        title = stringResource(R.string.appearance_hide_empty_greeting),
+                        summary = stringResource(R.string.appearance_hide_empty_greeting_summary),
+                        checked = appearance.hideEmptyStateGreeting,
+                        onCheckedChange = { enabled ->
+                            update { current -> current.copy(hideEmptyStateGreeting = enabled) }
+                        },
+                    )
+                }
+                AnimatedVisibility(
+                    visible = appearance.emptyStateSuggestionMode == EmptyStateSuggestionMode.CUSTOM,
+                    enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                    exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        appearance.customQuickPrompts.forEach { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+                                    .clickable {
+                                        editingPrompt = item
+                                        showPromptEditor = true
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.title,
+                                        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = item.prompt,
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        maxLines = 1,
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(17.dp),
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            update { current ->
+                                                current.copy(
+                                                    customQuickPrompts = current.customQuickPrompts.filterNot { it.id == item.id },
+                                                )
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = stringResource(R.string.action_delete),
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MiuixTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        }
+                        if (appearance.customQuickPrompts.size < 6) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.10f))
+                                    .clickable {
+                                        editingPrompt = null
+                                        showPromptEditor = true
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(17.dp),
+                                    tint = MiuixTheme.colorScheme.primary,
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(
+                                        R.string.appearance_custom_prompt_add,
+                                        appearance.customQuickPrompts.size,
+                                    ),
+                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val titleState = remember(showPromptEditor, editingPrompt?.id) {
+        TextFieldState(editingPrompt?.title.orEmpty())
+    }
+    val promptState = remember(showPromptEditor, editingPrompt?.id) {
+        TextFieldState(editingPrompt?.prompt.orEmpty())
+    }
+    var sendImmediately by remember(showPromptEditor, editingPrompt?.id) {
+        mutableStateOf(editingPrompt?.sendImmediately ?: false)
+    }
+    GlassDialog(
+        show = showPromptEditor,
+        backdrop = currentGlassOverlayBackdrop(),
+        title = stringResource(
+            if (editingPrompt == null) R.string.appearance_custom_prompt_new_title
+            else R.string.appearance_custom_prompt_edit_title,
+        ),
+        onDismissRequest = { showPromptEditor = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassTextField(
+                state = titleState,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                label = stringResource(R.string.appearance_custom_prompt_title_hint),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            GlassTextField(
+                state = promptState,
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 5),
+                label = stringResource(R.string.appearance_custom_prompt_body_hint),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            SwitchPreference(
+                title = stringResource(R.string.appearance_custom_prompt_send_immediately),
+                summary = stringResource(R.string.appearance_custom_prompt_send_immediately_summary),
+                checked = sendImmediately,
+                onCheckedChange = { sendImmediately = it },
+            )
+            DialogActions(
+                confirmText = stringResource(R.string.action_save),
+                confirmEnabled = titleState.text.isNotBlank() && promptState.text.isNotBlank(),
+                onCancel = { showPromptEditor = false },
+                onConfirm = {
+                    val cleanTitle = titleState.text.toString().trim()
+                    val cleanPrompt = promptState.text.toString().trim()
+                    if (cleanTitle.isNotEmpty() && cleanPrompt.isNotEmpty()) {
+                        val existing = editingPrompt
+                        update { current ->
+                            val nextList = if (existing == null) {
+                                current.customQuickPrompts + CustomQuickPrompt(
+                                    id = UUID.randomUUID().toString(),
+                                    title = cleanTitle,
+                                    prompt = cleanPrompt,
+                                    sendImmediately = sendImmediately,
+                                )
+                            } else {
+                                current.customQuickPrompts.map {
+                                    if (it.id == existing.id) {
+                                        it.copy(
+                                            title = cleanTitle,
+                                            prompt = cleanPrompt,
+                                            sendImmediately = sendImmediately,
+                                        )
+                                    } else {
+                                        it
+                                    }
+                                }
+                            }
+                            current.copy(customQuickPrompts = nextList)
+                        }
+                    }
+                    showPromptEditor = false
+                },
+            )
         }
     }
 }

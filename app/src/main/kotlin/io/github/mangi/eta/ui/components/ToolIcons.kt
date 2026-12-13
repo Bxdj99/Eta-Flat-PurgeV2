@@ -3,6 +3,7 @@ package io.github.mangi.eta.ui.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.automirrored.rounded.Backspace
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.ManageSearch
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -97,6 +98,7 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "open_system_panel" -> Icons.Rounded.WebAsset
     "read_image" -> Icons.Rounded.Image
     "update_task_list" -> Icons.Rounded.Checklist
+    "ask_user_question" -> Icons.AutoMirrored.Rounded.HelpOutline
     "skills_list", "skills_read", "skills_read_resource",
     "skills_list_curated", "skills_inspect_github", "skills_install_from_github",
     "plugin_list", "plugin_validate", "plugin_stage_install",

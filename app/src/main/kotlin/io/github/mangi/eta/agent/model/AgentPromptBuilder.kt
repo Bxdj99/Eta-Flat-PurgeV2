@@ -106,7 +106,8 @@ internal object AgentPromptBuilder {
                             "3) 数据可视化可用 `eta-chart`（`type`: `bar`/`line`/`donut`、`labels`、`series:[{\"name\",\"values\":[]}]`、`slices:[{\"label\",\"value\"}]`）；" +
                             "4) 阶段进度可用 `eta-task`、参数收集或直跳卡片可用 `eta-ui`（含 `link` 跳转控件，支持网页及 `pinduoduo://` 等第三方 App 自定义 scheme）、可编辑长文可用 `eta-doc`、流程图可用 `mermaid`；" +
                             "5) 视频播放可用 `eta-video`（JSON：`{\"url\":\"公开视频直链(.mp4/.webm/.m3u8)或手机本地视频路径\",\"title\":\"...\",\"subtitle\":\"...\",\"poster\":\"...\",\"duration\":120}`，支持聊天内直接播放与全屏预览，禁止编造不存在的视频链接）；" +
-                            "6) 执行包含 3 步及以上的复杂多步骤工具任务时，先调用 `update_task_list` 建立待办清单并在关键节点更新步骤状态，让用户能在底部实时进度条跟踪进展。"
+                            "6) 执行包含 3 步及以上的复杂多步骤工具任务时，先调用 `update_task_list` 建立待办清单并在关键节点更新步骤状态，让用户能在底部实时进度条跟踪进展；" +
+                            "7) 当遇到多个可行方案分歧或需用户澄清偏好才能拍板时，调用 `ask_user_question` 弹出交互式选择框（客户端会自动附带 A/B/C 编号与「其他」手填项，请勿自填字母前缀或「其他」项，简单是非可直接文字回复；调用后停止本轮工具循环等待用户提交）。"
                     } else {
                         ""
                     }) +

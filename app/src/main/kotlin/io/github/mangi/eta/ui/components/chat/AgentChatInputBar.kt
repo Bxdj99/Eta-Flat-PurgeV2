@@ -183,6 +183,7 @@ internal fun AgentChatInputBar(
     onReasoningEffortChange: (ReasoningEffort) -> Unit,
     onCompactContext: () -> Unit,
     canCompactContext: Boolean,
+    onOpenTokenUsageDashboard: () -> Unit = {},
     onSubmit: (String) -> Unit,
     onInterruptAndSubmit: (String) -> Unit = onSubmit,
     onSteerQueuedMessage: (String) -> Unit = {},
@@ -197,6 +198,7 @@ internal fun AgentChatInputBar(
     onRemoveFileReference: (String) -> Unit,
     onCancelMessageEdit: () -> Unit,
     glassBackdrop: Backdrop? = null,
+    placeholderOverride: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -486,6 +488,7 @@ internal fun AgentChatInputBar(
                             character != null ->
                                 stringResource(R.string.chat_character_input_hint, character.characterName)
                             isStreaming -> stringResource(R.string.chat_eta_working)
+                            !placeholderOverride.isNullOrBlank() -> placeholderOverride
                             else -> stringResource(R.string.chat_input_hint)
                         },
                         style = inputTextStyle,
@@ -724,6 +727,7 @@ internal fun AgentChatInputBar(
                                     usage = contextUsage,
                                     onCompact = onCompactContext,
                                     canCompact = canCompactContext && !isStreaming,
+                                    onOpenTokenUsageDashboard = onOpenTokenUsageDashboard,
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                             }
@@ -982,6 +986,7 @@ internal fun AgentChatInputBar(
                                 usage = contextUsage,
                                 onCompact = onCompactContext,
                                 canCompact = canCompactContext && !isStreaming,
+                                onOpenTokenUsageDashboard = onOpenTokenUsageDashboard,
                             )
                             Spacer(modifier = Modifier.width(2.dp))
                         }

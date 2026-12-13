@@ -31,6 +31,7 @@ internal fun AgentContextUsageButton(
     usage: AgentContextUsageUi,
     onCompact: () -> Unit = {},
     canCompact: Boolean = false,
+    onOpenTokenUsageDashboard: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val progress = usage.progress
@@ -96,6 +97,7 @@ internal fun AgentContextUsageButton(
             canCompact = canCompact,
             onCompact = onCompact,
             onDismissRequest = { showPopover = false },
+            onOpenTokenUsageDashboard = onOpenTokenUsageDashboard,
             show = showPopover,
             anchor = popupAnchor,
             anchorContent = indicatorContent,

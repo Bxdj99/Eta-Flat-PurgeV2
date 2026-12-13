@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.imagegen.GeneratedImageActivityPayload
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
+import io.github.mangi.eta.agent.question.AgentUserQuestionToolCatalog
+import io.github.mangi.eta.agent.question.UserQuestionPromptSpec
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
 import io.github.mangi.eta.agent.subagent.SubagentProfile
@@ -103,6 +105,7 @@ internal class AgentTraceFormatter {
             "read_image" -> AppStrings.get(R.string.trace_arg_read_image, "查看图片")
             ImageGenToolCatalog.TOOL_NAME -> summarizeImageGenArguments(toolCall.argumentsJson)
             AgentTaskListToolCatalog.TOOL_NAME -> summarizeTaskListArguments(toolCall.argumentsJson)
+            AgentUserQuestionToolCatalog.TOOL_NAME -> summarizeUserQuestionArguments(toolCall.argumentsJson)
             AgentSubagentToolCatalog.TOOL_NAME -> summarizeSubagentArguments(toolCall.argumentsJson)
             AgentSubagentToolCatalog.PROFILE_TOOL_NAME -> summarizeSubagentProfileArguments(toolCall.argumentsJson)
             AgentConversationToolCatalog.READ_HISTORY ->
@@ -427,6 +430,7 @@ internal class AgentTraceFormatter {
             }
             AgentSubagentToolCatalog.TOOL_NAME -> json?.let(::summarizeSubagentResult) ?: done
             AgentTaskListToolCatalog.TOOL_NAME -> json?.let(::summarizeTaskListResult) ?: done
+            AgentUserQuestionToolCatalog.TOOL_NAME -> json?.let(::summarizeUserQuestionResult) ?: done
             AgentSubagentToolCatalog.PROFILE_TOOL_NAME -> json?.let(::summarizeSubagentProfileResult) ?: done
             AgentConversationToolCatalog.READ_HISTORY ->
                 AppStrings.get(R.string.trace_res_history_read, "已读取历史分页")
@@ -550,6 +554,23 @@ internal class AgentTraceFormatter {
             total <= 0 -> AppStrings.get(R.string.trace_res_done, "完成")
             current.isNotEmpty() -> "$completed/$total · $current"
             else -> "$completed/$total"
+        }
+    }
+
+    private fun summarizeUserQuestionArguments(argumentsJson: String): String {
+        val base = AppStrings.get(R.string.tool_ask_user_question, "询问用户方案")
+        val spec = UserQuestionPromptSpec.fromArgumentsJson(argumentsJson) ?: return base
+        val header = spec.title.takeIf { it.isNotBlank() }
+            ?: spec.questions.firstOrNull()?.question.orEmpty()
+        return if (header.isBlank()) base else "$base · ${sanitizeSummaryValue(header, 40)}"
+    }
+
+    private fun summarizeUserQuestionResult(json: JSONObject): String {
+        val count = json.optInt("question_count", 0)
+        return if (count > 0) {
+            AppStrings.get(R.string.trace_res_awaiting_choice, "等待用户选择（%1\$d 题）", count)
+        } else {
+            AppStrings.get(R.string.trace_res_done, "完成")
         }
     }
 
