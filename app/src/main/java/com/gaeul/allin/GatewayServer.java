@@ -13468,14 +13468,28 @@ public class GatewayServer extends NanoHTTPD {
                     return workBuddyLoginSaved(flow.savedId,account);
                 }
             }
-            try { account=WorkBuddyLogin.poll(flow,workBuddyLoginApi()); }
+            try {
+                account=WorkBuddyLogin.poll(flow,workBuddyLoginApi());
+                flow.consecutiveNetworkFailures=0;
+            }
             catch (WorkBuddyLogin.ApiFailure answer) {
+                flow.consecutiveNetworkFailures=0;
                 boolean identity=flow.token!=null;
                 if(answer.pending(identity))return jsonResponse(new JSONObject().put("ok",true).put("status","pending")
                         .put("phase",identity?"identity":"authorization"));
                 workBuddyFlows().remove(state,flow);
                 return errorResponse(502,"WorkBuddy 官方未确认本次授权，请重新发起");
             } catch (Exception failed) {
+                // Retry only transient network failures on the global sign-in GETs.
+                // The flow keeps the verified token and its original expiry.
+                if ("workbuddy-ai".equals(flow.provider)
+                        && (failed instanceof java.net.SocketTimeoutException
+                            || failed instanceof java.net.UnknownHostException
+                            || failed instanceof java.net.SocketException)
+                        && ++flow.consecutiveNetworkFailures <= 2 && System.currentTimeMillis() < flow.deadline) {
+                    return jsonResponse(new JSONObject().put("ok",true).put("status","pending")
+                            .put("phase",flow.token==null?"authorization":"identity"));
+                }
                 workBuddyFlows().remove(state,flow);
                 return errorResponse(502,"WorkBuddy 官方身份确认未完成，请重新授权");
             }
@@ -23917,6 +23931,17 @@ public class GatewayServer extends NanoHTTPD {
     }
     /** One candidate function's attempt: a primed stream, or the reason it must not be handed off. */
     private static final class TraeCall {
+        final Set<String> warnings = new java.util.LinkedHashSet<>();
+
+        void addWarnings(Response response) {
+            if (warnings.isEmpty()) return;
+            StringBuilder value = new StringBuilder();
+            for (String warning : warnings) {
+                if (value.length() > 0) value.append(", ");
+                value.append(warning);
+            }
+            response.addHeader("X-AllIn-Compatibility-Warning", value.toString());
+        }
         HttpURLConnection conn; OutboundLimiter.Ticket ticket; TraeStream stream; TraeUsage usage;
         int status, upstreamHttp; String code, body, plan; boolean retry; TraeProtocol.UpstreamError error;
     }
@@ -23942,9 +23967,9 @@ public class GatewayServer extends NanoHTTPD {
             boolean useCatalogDetail = maxMode || function.equals(meta.optString("function"));
             String modelName = useCatalogDetail ? meta.optString("modelName") : "";
             int catalogOutputLimit = useCatalogDetail ? meta.optInt("maxOutput", 0) : 0;
-            JSONObject body = TraeProtocol.request(payload, function, modelName, catalogOutputLimit, sid,
+            JSONObject body = TraeProtocol.requestInternal(payload, function, modelName, catalogOutputLimit, sid,
                     meta.optBoolean("multimodal", false), levels, meta.optString("base", ""),
-                    meta.optInt("contextWindow", 0), maxMode);
+                    meta.optInt("contextWindow", 0), maxMode, call.warnings);
             // Protocol validation is complete before admission, connection, or any upstream bytes.
             call.ticket=admitOutbound(target,req);
             JSONObject now=traeControl().lease(account.optString("id"),req);
@@ -24158,6 +24183,7 @@ public class GatewayServer extends NanoHTTPD {
                     Runnable release=()->{held.close();if(req!=null)req.detach(connection);connection.disconnect();if(ownsContext)req.close();};
                     if(req!=null)req.onClose(release);
                     response.setData(new OutboundStream(response.getData(),release,req));
+                    call.addWarnings(response);
                     response.addHeader("X-Magpie-Served-By",out.modelRef);out.response=response;handoff=true;out.ok=true;out.status=200;return out;
                 }
                 JSONObject result=call.stream.aggregate();
@@ -24171,6 +24197,7 @@ public class GatewayServer extends NanoHTTPD {
                 out.affinitySemanticComplete=affinitySemanticComplete(modified.toString(),"openai");
                 out.response=newFixedLengthResponse(Status.OK,"application/json; charset=UTF-8",toAnthropicBodyIfNeeded(modified.toString(),requested,false));
                 addCorsHeaders(out.response);applyGuardHeaders(out.response,guard);out.response.addHeader("X-Magpie-Served-By",out.modelRef);
+                call.addWarnings(out.response);
                 out.ok=true;out.status=200;return out;
             }
             throw new IOException("no Trae function candidate");
@@ -24201,7 +24228,10 @@ public class GatewayServer extends NanoHTTPD {
                     + " sent=" + out.sent + " phase=" + phase + " transport=" + out.transportKind + " ex=" + e.getClass().getSimpleName() + " msg=" + safeExMsg);
             String detail=e.getMessage();
             // Adapter validation messages are generated locally. Do not echo request values or upstream text.
-            if(!out.sent && !preSendNetwork && detail!=null && detail.startsWith("Trae protocol:"))out.body="Trae 本地请求校验失败："+detail.replaceAll("[^A-Za-z0-9 _.,:()/-]","?").substring(0,Math.min(180,detail.length()));
+            if(!out.sent && !preSendNetwork && detail!=null && detail.startsWith("Trae protocol:")) {
+                String safeDetail = detail.replaceAll("[^A-Za-z0-9 _.,:()\\[\\]/-]", "?");
+                out.body="Trae 本地请求校验失败："+safeDetail.substring(0,Math.min(180,safeDetail.length()));
+            }
             else if(preSendNetwork)out.body="Trae 上游连接失败，请稍后重试";
             else out.body=out.sent?"Trae response incomplete or execution outcome unknown; request was not replayed":"Trae request unsupported or account unavailable; synchronize models or sign in again";
         } finally {if(!handoff){traeRelease(call,req,true);if(ownsContext)req.close();}}
@@ -27616,6 +27646,12 @@ public class GatewayServer extends NanoHTTPD {
 
     private static JSONObject customResponsesForProjection(JSONObject original) throws Exception {
         JSONObject shadow = new JSONObject(original.toString());
+        // Only the temporary Chat projection lacks these native efforts. The original
+        // remains authoritative for native forwarding and strict fallback validation.
+        JSONObject reasoning = shadow.optJSONObject("reasoning");
+        if (reasoning != null && java.util.Arrays.asList("max", "ultra", "persistent").contains(reasoning.opt("effort"))) {
+            reasoning.remove("effort");
+        }
         JSONArray input = shadow.optJSONArray("input");
         if (input == null) return shadow;
         for (int i = 0; i < input.length(); i++) {
