@@ -1235,9 +1235,10 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         displayedRun = null
         if (runs.all().isEmpty() && !guiControl.state.value.userPaused) {
             if (overlayHost.virtualDisplayActive) {
-                // 会话结束但虚拟屏还活着（宽限期保留）：只收结果卡，留下胶囊小窗，
-                // 屏上的应用与预览继续存在；等服务实例空闲且屏被拆时再收尾。
+                // 会话结束但虚拟屏还活着：只收结果卡，留下胶囊小窗；
+                // release() 现在是宽限延迟拆屏（0=常驻），到点由快照回收逻辑收尾。
                 overlayHost.removeResultCardWindow()
+                VirtualDisplayController.release(this)
                 publishExecutionState()
                 return
             }
