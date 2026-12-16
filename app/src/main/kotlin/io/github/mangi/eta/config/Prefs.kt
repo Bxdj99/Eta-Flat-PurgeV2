@@ -133,6 +133,18 @@ internal object Prefs {
         return remote?.getString(key, "") ?: ""
     }
 
+    /** Agent 本地整数配置（灵屏宽限分钟数等），与布尔开关同一份本地存储。 */
+    fun getAgentInt(key: String, default: Int): Int {
+        val preferences = localAgent ?: return default
+        return runCatching { preferences.getInt(key, default) }.getOrDefault(default)
+    }
+
+    /** 写入 Agent 本地整数配置；commit 保证后续读取能立刻拿到新值。 */
+    fun setAgentInt(key: String, value: Int): Boolean {
+        val preferences = localAgent ?: return false
+        return runCatching { preferences.edit().putInt(key, value).commit() }.getOrDefault(false)
+    }
+
     fun defaultReasoningEffort(
         preferences: SharedPreferences? = localAgent ?: remote,
     ): ReasoningEffort {

@@ -130,6 +130,11 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                 if (overlayHost.updateVirtualDisplay(snapshot)) {
                     displayedRun?.let(::syncActiveRunOverlayVisibility)
                     publishExecutionState()
+                    // 虚拟屏被拆掉（宽限到点/用户关闭）且没有任务在跑：胶囊小窗的使命结束，收尾停服务。
+                    if (!snapshot.active && runs.all().isEmpty() && displayedRun == null) {
+                        removeOverlayWindows()
+                        stopSelf()
+                    }
                 }
             }
         }
@@ -1228,11 +1233,19 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         // stopSelf 不会销毁仍被客户端绑定的服务；窗口关闭后不再保留完整请求与结果历史。
         displayedRun?.completedContext = null
         displayedRun = null
-        removeOverlayWindows()
         if (runs.all().isEmpty() && !guiControl.state.value.userPaused) {
+            if (overlayHost.virtualDisplayActive) {
+                // 会话结束但虚拟屏还活着（宽限期保留）：只收结果卡，留下胶囊小窗，
+                // 屏上的应用与预览继续存在；等服务实例空闲且屏被拆时再收尾。
+                overlayHost.removeResultCardWindow()
+                publishExecutionState()
+                return
+            }
+            removeOverlayWindows()
             VirtualDisplayController.release(this)
             stopSelf()
         } else {
+            removeOverlayWindows()
             publishExecutionState()
         }
     }

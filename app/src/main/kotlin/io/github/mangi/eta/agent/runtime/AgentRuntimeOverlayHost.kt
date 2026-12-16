@@ -323,6 +323,19 @@ internal class AgentRuntimeOverlayHost(
         glowParams = null
     }
 
+    /**
+     * 只收结果卡，保留胶囊小窗。
+     *
+     * 会话结束时虚拟屏还活着（宽限期保留）就走这条：结果卡该收，但承载虚拟屏实时预览的
+     * 胶囊小窗要留着，否则屏还在跑、用户却看不到也点不到。
+     */
+    fun removeResultCardWindow() {
+        unregisterResultCardBack()
+        resultCardView?.let { view -> runCatching { windowManager?.removeView(view) } }
+        resultCardView = null
+        resultCardParams = null
+    }
+
     fun removeAllWindows() {
         settleAnimator?.cancel()
         settleAnimator = null

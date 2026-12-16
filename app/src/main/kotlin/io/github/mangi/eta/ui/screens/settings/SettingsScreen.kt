@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Security
@@ -89,6 +90,7 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.accessibility.AccessibilityProtectionClient
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
+import io.github.mangi.eta.agent.virtualdisplay.VirtualDisplayTuning
 import io.github.mangi.eta.agent.voice.AssistantRoleHelper
 import io.github.mangi.eta.config.PowerAssistantTarget
 import io.github.mangi.eta.config.Prefs
@@ -496,6 +498,7 @@ private fun SettingsPageContent(
     val webToolsTitle = stringResource(R.string.web_tools_settings_title)
     val imageGenTitle = stringResource(R.string.image_gen_settings_title)
     val virtualDisplayTitle = stringResource(R.string.settings_virtual_display_title)
+    val virtualDisplayRetainTitle = "虚拟屏保留时间"
     val linuxEnvTitle = stringResource(R.string.ui_linux_tool_environment_314d22)
     val appearanceTitle = stringResource(R.string.appearance_title)
     val speechTitle = stringResource(R.string.speech_settings_title)
@@ -705,6 +708,24 @@ private fun SettingsPageContent(
                             key = Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED,
                             icon = Icons.Rounded.PictureInPictureAlt,
                             history = enhancementHistory,
+                        )
+                    },
+                    SettingsRowSpec(listOf(virtualDisplayRetainTitle)) {
+                        val graceLabels = VirtualDisplayTuning.GRACE_OPTIONS.map(VirtualDisplayTuning::graceLabel)
+                        val currentGrace = VirtualDisplayTuning.graceMinutes()
+                        var graceIndex by remember { mutableStateOf(VirtualDisplayTuning.GRACE_OPTIONS.indexOf(currentGrace).coerceAtLeast(0)) }
+                        GlassDropdownPreference(
+                            title = virtualDisplayRetainTitle,
+                            items = graceLabels,
+                            selectedIndex = graceIndex,
+                            backdrop = currentGlassOverlayBackdrop(),
+                            onSelectedIndexChange = { idx ->
+                                VirtualDisplayTuning.GRACE_OPTIONS.getOrNull(idx)?.let { minutes ->
+                                    VirtualDisplayTuning.setGraceMinutes(minutes)
+                                    graceIndex = idx
+                                }
+                            },
+                            startAction = { SettingsIcon(Icons.Rounded.Timer) },
                         )
                     },
                     SettingsRowSpec(listOf(linuxEnvTitle)) {

@@ -49,6 +49,12 @@ internal object VirtualDisplayController {
 
     private val lock = Any()
     private val creationLock = Any()
+
+    /** 拆屏宽限计时挂在主线程：release 只登记延时任务，宽限期内复用即取消。 */
+    private val graceHandler = Handler(android.os.Looper.getMainLooper())
+
+    @Volatile
+    private var graceRelease: Runnable? = null
     private val sessionState = VirtualDisplaySessionState()
     private val mutableSnapshots = MutableStateFlow(VirtualDisplaySnapshot.Inactive)
     val snapshots: StateFlow<VirtualDisplaySnapshot> = mutableSnapshots.asStateFlow()
@@ -100,7 +106,11 @@ internal object VirtualDisplayController {
                 val bridge = synchronized(lock) { displayResources?.bridge }
                 if ((bridge == null || bridge.isAlive) && isDisplayUsable(manager, existing.displayId)) {
                     synchronized(lock) {
-                        if (sessionState.isCurrent(existing.token)) return existing.displayId
+                        if (sessionState.isCurrent(existing.token)) {
+                            // 复用既有屏 = 又有人要用它，取消待执行的宽限拆屏。
+                            cancelGraceRelease()
+                            return existing.displayId
+                        }
                     }
                 }
                 releaseSession(appContext, rootAvailable, existing.token)
@@ -542,7 +552,46 @@ internal object VirtualDisplayController {
     fun release(
         context: Context? = null,
         rootAvailable: () -> Boolean = { RootAccess.isGranted },
-    ) = releaseSession(context, rootAvailable)
+    ) {
+        // 不再「一 release 就拆屏」：agent 收尾（会话结束）时拆屏会把屏上的
+        // 应用任务连同窗口一起销毁（FLAG_DESTROY_CONTENT_ON_REMOVAL），
+        // 后台正在登录/挂着的应用会直接消失。
+        // 改成宽限保留：计时到点才拆，宽限期内再次用到虚拟屏就取消计时。
+        val appContext = context?.applicationContext
+        val millis = VirtualDisplayTuning.graceMillis()
+        if (appContext == null || millis <= 0L) {
+            // 无 Context 时无处挂计时；设成 0 表示常驻，两者都按「保留」处理。
+            if (appContext == null) releaseSession(context, rootAvailable)
+            return
+        }
+        cancelGraceRelease()
+        val runnable = Runnable {
+            graceRelease = null
+            releaseSession(appContext, rootAvailable)
+        }
+        graceRelease = runnable
+        graceHandler.postDelayed(runnable, millis)
+    }
+
+    /** 有人正在用虚拟屏：取消待执行的拆屏计时。 */
+    fun keepAlive() {
+        if (graceRelease == null) return
+        cancelGraceRelease()
+    }
+
+    /** 用户主动关闭：跳过宽限，立刻拆屏。 */
+    fun closeNow(
+        context: Context? = null,
+        rootAvailable: () -> Boolean = { RootAccess.isGranted },
+    ) {
+        cancelGraceRelease()
+        releaseSession(context?.applicationContext, rootAvailable)
+    }
+
+    private fun cancelGraceRelease() {
+        graceRelease?.let { graceHandler.removeCallbacks(it) }
+        graceRelease = null
+    }
 
     private fun releaseSession(
         context: Context?,
