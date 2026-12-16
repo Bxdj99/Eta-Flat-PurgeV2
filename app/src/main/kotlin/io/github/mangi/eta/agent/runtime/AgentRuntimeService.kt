@@ -1060,7 +1060,15 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                 overlayHost.overlayState = owner.overlayState
                 syncActiveRunOverlayVisibility(owner)
             }
-            else -> removeAmbientWindows()
+            else -> {
+                // 会话结束、GUI 所有权释放时，如果虚拟屏还在（宽限期保留），
+                // 胶囊小窗要继续留着，否则用户看不到也点不到屏里的应用。
+                if (overlayHost.virtualDisplayActive) {
+                    ensureOverlayVisible()
+                } else {
+                    removeAmbientWindows()
+                }
+            }
         }
         updateKeepScreenOn()
         publishExecutionState()
