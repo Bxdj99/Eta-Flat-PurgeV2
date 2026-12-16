@@ -1246,6 +1246,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                 // 会话结束但虚拟屏还活着：只收结果卡，留下胶囊小窗；
                 // release() 现在是宽限延迟拆屏（0=常驻），到点由快照回收逻辑收尾。
                 overlayHost.removeResultCardWindow()
+                ensureOverlayVisible()
                 VirtualDisplayController.release(this)
                 publishExecutionState()
                 return
