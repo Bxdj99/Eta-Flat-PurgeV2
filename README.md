@@ -1,5 +1,9 @@
 # Eta Flat
 
+> [!TIP]
+> **只想编译出包？直接看 [BUILD.md](BUILD.md)** —— 环境要求（JDK 25 / SDK 37）、三条命令、签名与常见报错都在里面。
+> 当前分支 `por-allin-purge` 是**成品分支**，已包含全部内嵌改动，拉下来即可编译。
+
 > [!IMPORTANT]
 > **衍生项目与开源协议声明（GNU GPL v3.0）**
 >
