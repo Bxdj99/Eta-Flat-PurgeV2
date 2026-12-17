@@ -587,22 +587,6 @@ public class MainActivity extends Activity {
      * 返回 {"status":200,"body":"..."} 的 JSON 字符串。
      */
     private class NativeBridge {
-        private void updateResult(final android.webkit.WebView view, final long generation, final com.gaeul.allin.json.JSONObject result) {
-            if(view==null)return;
-            view.post(()->{if(bridgeAllowed()&&view==webView&&generation==bridgePageGeneration())try{view.evaluateJavascript("window.onAppUpdateState&&window.onAppUpdateState("+result.toString()+")",null);}catch(RuntimeException ignored){}});
-        }
-        // 内嵌版禁用自更新：绝不能下载独立 All In APK 覆盖宿主 Eta。
-        @android.webkit.JavascriptInterface
-        public void checkAppUpdate(boolean manual) {
-            if(!bridgeAllowed())return;
-            final android.webkit.WebView view=webView;final long generation=bridgePageGeneration();
-            updateResult(view,generation,embeddedUpdateState());
-        }
-        @android.webkit.JavascriptInterface
-        public void dismissAppUpdate(String key) { /* no-op */ }
-        @android.webkit.JavascriptInterface
-        public boolean openAppUpdatePage() { return false; }
-
         @android.webkit.JavascriptInterface
         public String getPanelMotionMode() {
             return bridgeAllowed() ? panelMotionMode() : "";
@@ -617,14 +601,6 @@ public class MainActivity extends Activity {
                 return getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
                         .putString(PREF_PANEL_MOTION_MODE, mode).commit();
             }
-        }
-
-        private com.gaeul.allin.json.JSONObject embeddedUpdateState() {
-            com.gaeul.allin.json.JSONObject o=new com.gaeul.allin.json.JSONObject();
-            o.put("updateAvailable",false);o.put("showPrompt",false);o.put("busy",false);
-            o.put("error","");o.put("currentVersion","内嵌版");o.put("latestVersion","");
-            o.put("status","内嵌于 Eta，请在 Eta 内更新");
-            return o;
         }
 
         @android.webkit.JavascriptInterface

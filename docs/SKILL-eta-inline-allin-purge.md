@@ -1,6 +1,6 @@
 ---
 name: eta-inline-allin-purge
-description: Eta Flat 内嵌 All In 网关与 ETA-purge 的完整移植、构建、上游同步流程。当需要把 All In / ETA-purge 内嵌进 Eta Flat、同步上游版本、修复内嵌后的问题、或换机后重建同款 APK 时使用。含仓库地址、三处必打补丁、保活删除清单、面板实现细节、自动任务修复、chroot 构建坑、验证方法。
+description: Eta Flat 内嵌 All In 网关与 ETA-purge 的完整移植、构建、上游同步流程。当需要把 All In / ETA-purge 内嵌进 Eta Flat、同步上游版本、修复内嵌后的问题、或换机后重建同款 APK 时使用。含仓库地址、三处必打补丁、保活删除清单、面板实现细节、自动任务修复、chroot 构建坑、验证方法；8.5 节记虚拟屏会话结束宽限保留+胶囊小窗（同步上游别丢）。
 ---
 
 # Eta Flat 内嵌 All In + ETA-purge
@@ -410,30 +410,26 @@ private final String etaPackage() { return getPackageName(); }
 ```
 否则 coexist 包「返回 ETA」失效。
 
-### 补丁 2：堵死自更新
+### 补丁 2：删除自更新（2026-12-17 改彻底：UI + 桥接全删）
 
-```java
-// MainActivity.java NativeBridge
-public void checkAppUpdate(boolean manual) {
-    if(!bridgeAllowed())return;
-    final android.webkit.WebView view=webView;final long generation=bridgePageGeneration();
-    updateResult(view,generation,embeddedUpdateState());
-}
-public void dismissAppUpdate(String key) { }
-public boolean openAppUpdatePage() { return false; }
-private com.gaeul.allin.json.JSONObject embeddedUpdateState() {
-    com.gaeul.allin.json.JSONObject o=new com.gaeul.allin.json.JSONObject();
-    o.put("updateAvailable",false);o.put("showPrompt",false);o.put("busy",false);
-    o.put("error","");o.put("currentVersion","内嵌版");o.put("latestVersion","");
-    return o;
-}
+原来只是"堵死"（保留空壳）；用户要求真删。现在：
+
+```text
+assets/dashboard.html：
+  删 <section class="card app-update-card" id="app-update-card">…</section>（软件更新卡片）
+  删 <div id="app-update-modal">…</div>（发现新版本弹窗）
+  删 <script> App update UI 整段（appUpdateUI/maybeShowAppUpdate/onAppUpdateState/
+     scheduleAppUpdateCycle/requestAppUpdate/dismissAppUpdate/openAppUpdatePage/onAppUpdateOpenError）
+  保留 .app-update-* CSS（freeze-upgrade-modal 复用）与 getElementById('app-update-modal') 的空指针防御
+
+MainActivity.java NativeBridge：
+  删 updateResult / checkAppUpdate / dismissAppUpdate / openAppUpdatePage / embeddedUpdateState
+  保留 configureBackgroundKeepAlive（要留 @android.webkit.JavascriptInterface 注解）
 ```
-```javascript
-// assets/dashboard.html
-window.addEventListener('DOMContentLoaded',()=>{/* embedded: no auto update check */
-function scheduleAppUpdateCycle(s){return;/* embedded disabled */
-```
-否则每 9h 检查独立版更新，点了下载独立 APK 覆盖宿主。
+
+**别删错**：`token-maintenance`（TokenMaintenance，账号 Token 自动续约）与 `allin-checkin`
+（CheckinCenter，每日签到）必须保留。验证：`grep -a -c token-maintenance /tmp/all.dex` ≥1、
+`grep -a -c checkAppUpdate /tmp/all.dex` = 0、`unzip -p $APK assets/dashboard.html | grep -c requestAppUpdate` = 0。
 
 ### 补丁 3：删除保活体系（14 个类）
 

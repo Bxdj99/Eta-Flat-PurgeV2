@@ -6558,11 +6558,6 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
         <p>限速、等待策略与会话账号亲和，日常使用无需调整。</p>
         <button class="btn btn-outline" onclick="showGatewayAdvanced(true)">进入高级设置 →</button>
       </div>
-<section class="card app-update-card" id="app-update-card" aria-label="软件版本与更新">
-  <span class="app-update-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 7a7 7 0 0 1 11.7-1L20 9M4 15l2.2 3A7 7 0 0 0 18 17"/></svg></span>
-  <div class="app-update-copy"><h3>软件更新<span id="app-update-badge" class="app-update-badge" hidden>有新版本</span></h3><p id="app-update-version">读取当前版本…</p><p id="app-update-status" role="status" aria-live="polite">每 9 小时自动检查，也可手动检查</p></div>
-  <button type="button" id="app-update-check" class="app-update-check" onclick="requestAppUpdate(true)" aria-label="检查软件更新"><span aria-hidden="true">↻</span><span id="app-update-button-label">检查更新</span></button>
-</section>
 
       </div>
       <section id="checkin-center-view" class="checkin-page" hidden aria-label="每日签到中心">
@@ -25392,38 +25387,6 @@ async function removeCustomProvider(id) {
     }
 </script>
 
-<div id="app-update-modal" class="app-update-backdrop" hidden onclick="if(event.target===this)dismissAppUpdate()">
- <section class="app-update-dialog" role="dialog" aria-modal="true" aria-labelledby="app-update-title" aria-describedby="app-update-description" tabindex="-1">
-  <div class="app-update-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-4 4 4-4 4 4M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg></div>
-  <h2 id="app-update-title">发现新版本</h2><p id="app-update-modal-version" class="app-update-version"></p>
-  <p id="app-update-description">新版本已经准备好，可前往官方发行页查看和下载。</p><p id="app-update-summary" class="app-update-summary" hidden></p>
-  <div class="app-update-actions"><button type="button" class="app-update-later" id="app-update-later" onclick="dismissAppUpdate()">暂不更新</button><button type="button" class="app-update-now" id="app-update-now" onclick="openAppUpdatePage()">立即更新</button></div>
-  <small>将打开浏览器 · 不会自动安装或改动账号</small>
- </section>
-</div>
-
-<script>
-    // App update UI: public metadata uses textContent, never HTML or caller-supplied navigation.
-    const appUpdateUI={state:null,manual:false,lastShown:'',lastCheckedSeen:0,lastSequence:0,cycleTimer:null,timer:null,polls:0,previousOverflow:'',focus:null};
-    function appUpdateText(id,text){const el=document.getElementById(id);if(el)el.textContent=text;}
-    function appUpdateError(code){return ({current_version_unknown:'无法读取当前版本，请重新打开软件后重试',rate_limited:'GitHub 暂时限制了请求，请稍后再试',storage_error:'更新状态保存失败，请稍后重试',invalid_manifest:'发行版更新信息无效，请到官方发行页核对',invalid_release:'暂未获得有效的正式发行信息',invalid_cache:'更新缓存不可用，请重试',manifest_unavailable:'更新信息暂不可用，请稍后再试',github_unavailable:'暂时无法读取 GitHub 正式发行版',network_error:'检查失败，请检查网络后重试'})[code]||'检查暂未完成，请稍后重试';}
-    function appUpdateClose(){const modal=document.getElementById('app-update-modal');if(!modal||modal.hidden)return;modal.hidden=true;document.body.style.overflow=appUpdateUI.previousOverflow;if(appUpdateUI.focus&&typeof appUpdateUI.focus.focus==='function')appUpdateUI.focus.focus();}
-    function maybeShowAppUpdate(){const s=appUpdateUI.state,modal=document.getElementById('app-update-modal'),home=document.getElementById('tab-overview'),overview=document.getElementById('overview-main-view'),wizard=document.getElementById('setup-wizard');if(!s||!s.showPrompt||!s.updateAvailable||s.error||s.busy||!modal||document.hidden||appUpdateUI.lastShown===s.releaseKey)return;if(home&&home.classList&&!home.classList.contains('active'))return;const card=document.getElementById('app-update-card');if(card&&typeof card.getBoundingClientRect==='function'&&card.getBoundingClientRect().width===0)return;if(overview&&overview.hidden)return;if(wizard&&wizard.style.display!=='none'&&wizard.style.display!=='')return;
-      appUpdateUI.lastShown=s.releaseKey;if(modal.hidden){appUpdateUI.focus=document.activeElement;appUpdateUI.previousOverflow=document.body.style.overflow;}document.body.style.overflow='hidden';appUpdateText('app-update-modal-version',String(s.currentVersion||'')+' → '+String(s.latestVersion||''));appUpdateText('app-update-summary',String(s.summary||''));const summary=document.getElementById('app-update-summary');if(summary)summary.hidden=!s.summary;modal.hidden=false;const later=document.getElementById('app-update-later');if(later&&later.focus)later.focus();}
-    function onAppUpdateState(s){if(!s||typeof s!=='object')return;if(Number.isFinite(s.sequence)){if(s.sequence<appUpdateUI.lastSequence)return;appUpdateUI.lastSequence=s.sequence;}appUpdateUI.state=s;if(Number.isFinite(s.lastChecked)&&s.lastChecked>appUpdateUI.lastCheckedSeen){if(appUpdateUI.lastCheckedSeen)appUpdateUI.lastShown='';appUpdateUI.lastCheckedSeen=s.lastChecked;}appUpdateText('app-update-version','当前版本 '+String(s.currentVersion||'未知'));const b=document.getElementById('app-update-check'),badge=document.getElementById('app-update-badge');if(b)b.disabled=!!s.busy;if(badge)badge.hidden=!s.updateAvailable;appUpdateText('app-update-button-label',s.busy?'检查中…':'检查更新');
-      if(s.busy){appUpdateText('app-update-status','正在读取官方发行信息…');if(appUpdateUI.polls++<15){clearTimeout(appUpdateUI.timer);appUpdateUI.timer=setTimeout(()=>requestAppUpdate(false),2000);}else{if(b)b.disabled=false;appUpdateText('app-update-status','检查用时较长，可稍后再试');}return;}
-      clearTimeout(appUpdateUI.timer);appUpdateUI.polls=0;scheduleAppUpdateCycle(s);const manual=appUpdateUI.manual||s.manual;appUpdateUI.manual=false;
-      if(!s.updateAvailable||s.error)appUpdateClose();if(s.error){appUpdateText('app-update-status',appUpdateError(s.error));if(manual&&typeof showToast==='function')showToast(appUpdateError(s.error));return;}
-      appUpdateText('app-update-status',s.updateAvailable?'新版 '+s.latestVersion+' 已发布':s.aheadOfRelease?'当前版本高于公开发行版':s.latestVersion?'已是最新正式发行版':'每 9 小时自动检查，也可手动检查');if(manual&&!s.updateAvailable&&typeof showToast==='function')showToast(s.aheadOfRelease?'当前版本高于公开发行版':'没有发现新版本');if(manual&&s.updateAvailable)appUpdateUI.lastShown='';maybeShowAppUpdate();}
-    function scheduleAppUpdateCycle(s){return;/* embedded disabled */clearTimeout(appUpdateUI.cycleTimer);const now=Date.now(),interval=9*60*60*1000;let next=s.lastChecked>0&&s.lastChecked<=now?s.lastChecked+interval:now+(s.error?15*60*1000:interval);if(s.lastChecked>now)next=now+1000;if(s.retryAfter>now&&s.retryAfter-now<=24*60*60*1000)next=Math.max(next,s.retryAfter);appUpdateUI.cycleTimer=setTimeout(()=>{if(!document.hidden)requestAppUpdate(false);},Math.max(1000,Math.min(24*60*60*1000,next-now)));}
-    function requestAppUpdate(manual){const bridge=window.AllInNative;if(!bridge||typeof bridge.checkAppUpdate!=='function'){appUpdateText('app-update-status','请在 All In 软件内检查更新');if(manual&&typeof showToast==='function')showToast('请在 All In 软件内检查更新');return;}if(manual)appUpdateUI.manual=true;appUpdateText('app-update-status','正在检查更新…');const b=document.getElementById('app-update-check');if(b)b.disabled=true;try{bridge.checkAppUpdate(!!manual);}catch(e){onAppUpdateState({error:'network_error',manual:!!manual});}}
-    function dismissAppUpdate(){const s=appUpdateUI.state;appUpdateClose();if(s&&s.releaseKey&&window.AllInNative&&typeof window.AllInNative.dismissAppUpdate==='function')window.AllInNative.dismissAppUpdate(s.releaseKey);}
-    function openAppUpdatePage(){const bridge=window.AllInNative;if(!bridge||typeof bridge.openAppUpdatePage!=='function'||!bridge.openAppUpdatePage()){onAppUpdateOpenError();return;}appUpdateClose();}
-    function onAppUpdateOpenError(){if(typeof showToast==='function')showToast('无法打开浏览器，请确认已安装浏览器');}
-    window.onAppUpdateState=onAppUpdateState;window.onAppUpdateOpenError=onAppUpdateOpenError;window.appUpdateResume=()=>requestAppUpdate(false);
-    document.addEventListener('keydown',e=>{const modal=document.getElementById('app-update-modal');if(!modal||modal.hidden)return;if(e.key==='Escape')dismissAppUpdate();if(e.key==='Tab'){const first=document.getElementById('app-update-later'),last=document.getElementById('app-update-now');if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
-    window.addEventListener('DOMContentLoaded',()=>{/* embedded: no auto update check */const home=document.getElementById('tab-overview'),ov=document.getElementById('overview-main-view');if(typeof MutationObserver!=='undefined'){if(home)new MutationObserver(maybeShowAppUpdate).observe(home,{attributes:true,attributeFilter:['class']});if(ov)new MutationObserver(maybeShowAppUpdate).observe(ov,{attributes:true,attributeFilter:['hidden']});}});
-</script>
 
 </body>
 </html>
