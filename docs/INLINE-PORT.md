@@ -317,6 +317,12 @@ git merge origin/feat/chat-flat-rich-ui
 | `AppRoute.kt` | 加了 5 个路由 | 保留 |
 | `AndroidManifest.xml` | 加了 All In 组件 | 保留 |
 | `strings.xml` | 加了 96 个 purge_* 键 | 保留 |
+| `AgentRuntimeService.kt` | 会话结束保留虚拟屏+胶囊小窗（见 8.5） | 保留 8.5 的改动 |
+| `VirtualDisplayController.kt` | 宽限延迟拆屏 + keepAlive/closeNow（见 8.5） | 保留 |
+| `AgentRuntimeOverlayHost.kt` | 加了 removeResultCardWindow()（见 8.5） | 保留 |
+| `SettingsScreen.kt`（虚拟屏保留时间） | 虚拟屏开关下方的下拉项 | 保留 |
+| `config/Prefs.kt` | getAgentInt/setAgentInt | 保留 |
+| `VirtualDisplayTuning.kt`（新文件） | 宽限参数 | 保留 |
 
 ### 8.2 更新内嵌的 All In
 
@@ -394,6 +400,31 @@ function scheduleAppUpdateCycle(s){return;/* embedded disabled */
 
 **删完必须验证**：dex 里 `allin-checkin` / `token-maintenance` 线程名还在
 （说明签到和 Token 没被误删），保活符号为 0。
+
+### 8.5 虚拟屏「会话结束不拆屏 + 胶囊小窗」改动（别在同步上游时丢掉）
+
+**来历**：2026-12-16–17。原版 `VirtualDisplayController.release()` 直接 `releaseSession()`，
+agent 一收尾（会话结束）虚拟屏即被拆，屏上的应用任务被 `FLAG_DESTROY_CONTENT_ON_REMOVAL`
+一起清掉（考试时开在虚拟屏上的 aTrust 会丢窗口）。改动 5 个文件：
+
+| 文件 | 改了什么 |
+|---|---|
+| `agent/virtualdisplay/VirtualDisplayTuning.kt`（新） | 保留时长参数：`agent_virtual_display_grace_minutes`，默认 30 分钟，0=常驻；`GRACE_OPTIONS=[0,5,15,30,60,120,240]`；`graceMillis()` / `graceLabel()` |
+| `agent/virtualdisplay/VirtualDisplayController.kt` | `release()` 改为登记 `graceHandler.postDelayed(graceRelease, graceMillis)` 延迟拆屏；新增 `keepAlive()`/`closeNow()`/`cancelGraceRelease()`；`ensureVirtualDisplay` 复用既有屏时 `cancelGraceRelease()` |
+| `agent/runtime/AgentRuntimeService.kt` | `dismissAndStop()`：`overlayHost.virtualDisplayActive` 时不再 `removeOverlayWindows()+stopSelf()`，只 `removeResultCardWindow()` + `ensureOverlayVisible()`（保留胶囊）+ `release(this)`（启动宽限）+ return；快照回收：`!snapshot.active && runs空 && displayedRun==null` 才 `removeOverlayWindows()+stopSelf()`；`applyGuiControlState` 的 `else -> removeAmbientWindows()` 改成 `virtualDisplayActive` 时 `ensureOverlayVisible()`（否则会话结束释放 GUI 所有权会把胶囊一起摘掉） |
+| `agent/runtime/AgentRuntimeOverlayHost.kt` | 新增 `removeResultCardWindow()`（只收结果卡，胶囊留下） |
+| `config/Prefs.kt` | 新增 `getAgentInt(key, default)` / `setAgentInt(key, value)` |
+| `ui/screens/settings/SettingsScreen.kt` | 设置页「增强」组虚拟屏开关下方新增 `GlassDropdownPreference`「虚拟屏保留时间」，import `VirtualDisplayTuning` 与 `Icons.Rounded.Timer` |
+
+**同步上游时怎么保住**：这几个文件上游都没动过（v4.5.0 基线），`git merge origin/...` 若冲突，
+按上表逐项保留；新增文件 `VirtualDisplayTuning.kt` 冲突时取 ours。改动在
+`por-allin-purge` 分支的 `7f495148 / e9cb55c6 / ab8b0664 / 96052c28` 四个提交里，可直接
+`git show <sha> --stat` 对照。
+
+**验证**：装完后用虚拟屏开个应用 → 结束会话（回一句话）→ 顶部应出现带微缩预览的胶囊小窗，
+虚拟屏保持 `state ON`（非息屏时）；`dumpsys display | grep -A20 'EtaAgentVirtualDisplay'`
+应有显示；超过保留时间后自动拆。
+
 
 ---
 

@@ -598,3 +598,26 @@ pm install -r -d /data/local/tmp/eta.apk
 
 从零手工复现（把 All In/purge 重新内嵌一遍）的完整步骤见仓库
 `docs/INLINE-PORT.md`。**优先用成品分支，不要手工重建。**
+
+---
+
+## 8.5 虚拟屏「会话结束不拆屏 + 胶囊小窗」（2026-12-17 加，同步上游别丢）
+
+**问题**：原版 `VirtualDisplayController.release()` 直接 `releaseSession()`，agent 一收尾
+（会话结束）虚拟屏即被拆，屏上的应用任务被 `FLAG_DESTROY_CONTENT_ON_REMOVAL` 一起清掉
+（虚拟屏上开的 aTrust 会丢窗口）。
+
+**改动 5 个文件**（均在 `por-allin-purge`，提交 `7f495148 / e9cb55c6 / ab8b0664 / 96052c28`）：
+
+| 文件 | 改了什么 |
+|---|---|
+| `agent/virtualdisplay/VirtualDisplayTuning.kt`（新） | `agent_virtual_display_grace_minutes`，默认 30 分钟，0=常驻；`GRACE_OPTIONS=[0,5,15,30,60,120,240]`；`graceMillis()` / `graceLabel()` |
+| `agent/virtualdisplay/VirtualDisplayController.kt` | `release()` 改为登记 `graceHandler.postDelayed(graceRelease, graceMillis)` 延迟拆屏；新增 `keepAlive()`/`closeNow()`/`cancelGraceRelease()`；`ensureVirtualDisplay` 复用既有屏时 `cancelGraceRelease()` |
+| `agent/runtime/AgentRuntimeService.kt` | `dismissAndStop()`：`overlayHost.virtualDisplayActive` 时只 `removeResultCardWindow()` + `ensureOverlayVisible()` + `release(this)`，不再 `removeOverlayWindows()+stopSelf()`；快照回收：`!snapshot.active && runs空 && displayedRun==null` 才收窗停服务；`applyGuiControlState` 的 `else -> removeAmbientWindows()` 改为虚拟屏活着时 `ensureOverlayVisible()` |
+| `agent/runtime/AgentRuntimeOverlayHost.kt` | 新增 `removeResultCardWindow()`（只收结果卡） |
+| `config/Prefs.kt` | `getAgentInt(key, default)` / `setAgentInt(key, value)` |
+| `ui/screens/settings/SettingsScreen.kt` | 设置页虚拟屏开关下方加「虚拟屏保留时间」`GlassDropdownPreference` + import `VirtualDisplayTuning`、`Icons.Rounded.Timer` |
+
+**同步上游时**：这些文件 v4.5.0 基线里上游没动过，冲突就按上表保留；`VirtualDisplayTuning.kt`
+是新文件，取 ours。验证：虚拟屏开应用 → 结束会话 → 顶部应出现带微缩预览的胶囊小窗，虚拟屏
+保持 `state ON`；详情见 `docs/INLINE-PORT.md` 8.5。
