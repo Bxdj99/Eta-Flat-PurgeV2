@@ -1,5 +1,10 @@
 # Eta Flat
 
+
+> [!WARNING]
+> **本分支已迁移到新仓库**：<https://github.com/Bxdj99/Eta-Flat-Allin-Purge>（默认分支 `main`）。
+> 这里只保留旧快照，后续改动都在新仓库。**请到新仓库拉代码/编译**，本仓库其他分支（por66/por72/por-on-341）与本项目无关。
+
 > [!TIP]
 > **只想编译出包？直接看 [BUILD.md](BUILD.md)** —— 环境要求（JDK 25 / SDK 37）、三条命令、签名与常见报错都在里面。
 > 当前分支 `por-allin-purge` 是**成品分支**，已包含全部内嵌改动，拉下来即可编译。
