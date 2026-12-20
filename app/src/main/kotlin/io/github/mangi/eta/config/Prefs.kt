@@ -48,8 +48,18 @@ internal object Prefs {
         const val AGENT_DEFAULT_REASONING_EFFORT = "agent_default_reasoning_effort"
         const val AGENT_AUTO_COMPACTION_ENABLED = "agent_auto_compaction_enabled"
         const val AGENT_SUBAGENT_ENABLED = "agent_subagent_enabled"
+        const val AGENT_SKILL_GITHUB_TOOLS = "agent_skill_github_tools"
         const val AGENT_VIRTUAL_DISPLAY_ENABLED = "agent_virtual_display_enabled"
         const val AGENT_KEEP_SCREEN_ON_ENABLED = "agent_keep_screen_on_enabled"
+        const val AGENT_APP_INSPECT_ENABLED = "agent_app_inspect_enabled"
+        const val AGENT_APP_INSPECT_TIER = "agent_app_inspect_tier"
+        const val AGENT_APP_INSPECT_ADVANCED_RISK_ACCEPTED = "agent_app_inspect_advanced_risk_accepted"
+        const val AGENT_APP_INSPECT_ALLOW_SECURE_WINDOW = "agent_app_inspect_allow_secure_window"
+        const val AGENT_APP_INSPECT_REDACT_SENSITIVE_FIELDS = "agent_app_inspect_redact_sensitive_fields"
+        const val AGENT_APP_INSPECT_BLOCKED_PACKAGES_JSON = "agent_app_inspect_blocked_packages_json"
+        const val AGENT_APP_INSPECT_ALLOWED_PACKAGES_JSON = "agent_app_inspect_allowed_packages_json"
+        const val AGENT_CONVERSATION_TOOL_PROFILES_JSON = "agent_conversation_tool_profiles_json"
+        const val AGENT_CONVERSATION_ORCHESTRATOR_JSON = "agent_conversation_orchestrator_json"
         const val AGENT_RUNTIME_CONFIG_JSON = "agent_runtime_config_json"
         const val AGENT_DISABLED_TOOLS_JSON = "agent_disabled_tools_json"
 
@@ -67,8 +77,13 @@ internal object Prefs {
             AGENT_THINKING_ENABLED to true,
             AGENT_AUTO_COMPACTION_ENABLED to true,
             AGENT_SUBAGENT_ENABLED to true,
+            AGENT_SKILL_GITHUB_TOOLS to false,
             AGENT_VIRTUAL_DISPLAY_ENABLED to true,
             AGENT_KEEP_SCREEN_ON_ENABLED to true,
+            AGENT_APP_INSPECT_ENABLED to false,
+            AGENT_APP_INSPECT_ADVANCED_RISK_ACCEPTED to false,
+            AGENT_APP_INSPECT_ALLOW_SECURE_WINDOW to false,
+            AGENT_APP_INSPECT_REDACT_SENSITIVE_FIELDS to true,
         )
 
         /** 由 Eta Runtime 最终裁决、不要求 Xposed 框架在线的开关。 */
@@ -81,8 +96,21 @@ internal object Prefs {
             AGENT_THINKING_ENABLED,
             AGENT_AUTO_COMPACTION_ENABLED,
             AGENT_SUBAGENT_ENABLED,
+            AGENT_SKILL_GITHUB_TOOLS,
             AGENT_VIRTUAL_DISPLAY_ENABLED,
             AGENT_KEEP_SCREEN_ON_ENABLED,
+            AGENT_APP_INSPECT_ENABLED,
+            AGENT_APP_INSPECT_ADVANCED_RISK_ACCEPTED,
+            AGENT_APP_INSPECT_ALLOW_SECURE_WINDOW,
+            AGENT_APP_INSPECT_REDACT_SENSITIVE_FIELDS,
+        )
+
+        val LOCAL_AGENT_STRING_DEFAULTS: Map<String, String> = mapOf(
+            AGENT_APP_INSPECT_TIER to "standard",
+            AGENT_APP_INSPECT_BLOCKED_PACKAGES_JSON to "[]",
+            AGENT_APP_INSPECT_ALLOWED_PACKAGES_JSON to "[]",
+            AGENT_CONVERSATION_TOOL_PROFILES_JSON to "{}",
+            AGENT_CONVERSATION_ORCHESTRATOR_JSON to "{}",
         )
     }
 
@@ -144,6 +172,14 @@ internal object Prefs {
         val preferences = localAgent ?: return false
         return runCatching { preferences.edit().putInt(key, value).commit() }.getOrDefault(false)
     }
+
+    fun getLocalString(
+        key: String,
+        defaultValue: String = Keys.LOCAL_AGENT_STRING_DEFAULTS[key].orEmpty(),
+        preferences: SharedPreferences? = localAgent ?: remote,
+    ): String = runCatching {
+        preferences?.getString(key, defaultValue)
+    }.getOrNull() ?: defaultValue
 
     fun defaultReasoningEffort(
         preferences: SharedPreferences? = localAgent ?: remote,
@@ -245,6 +281,18 @@ internal object Prefs {
                     remotePreferences.getString(Keys.AGENT_DISABLED_TOOLS_JSON, "[]"),
                 )
                 updateLocal = true
+            }
+        }
+        Keys.LOCAL_AGENT_STRING_DEFAULTS.forEach { (key, defaultValue) ->
+            when {
+                local.contains(key) -> {
+                    remoteEditor.putString(key, local.getString(key, defaultValue) ?: defaultValue)
+                    updateRemote = true
+                }
+                remotePreferences.contains(key) -> {
+                    localEditor.putString(key, remotePreferences.getString(key, defaultValue) ?: defaultValue)
+                    updateLocal = true
+                }
             }
         }
         if (updateLocal) localEditor.commit()

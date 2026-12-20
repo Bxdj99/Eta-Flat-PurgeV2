@@ -90,6 +90,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
+import io.github.mangi.eta.agent.model.AgentToolProfile
 import io.github.mangi.eta.agent.plugin.model.PendingPluginInstall
 import io.github.mangi.eta.agent.question.AgentUserQuestionToolCatalog
 import io.github.mangi.eta.agent.question.FormattedUserQuestionReply
@@ -124,11 +125,13 @@ import io.github.mangi.eta.ui.model.AgentContextUsageUi
 import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.AgentModelPickerUiState
 import io.github.mangi.eta.ui.model.ConversationHistoryLoadState
+import io.github.mangi.eta.ui.model.LiveTurnUsageUi
 import io.github.mangi.eta.ui.model.MessageEditUiState
 import io.github.mangi.eta.ui.model.PendingFileReferenceUi
 import io.github.mangi.eta.ui.model.PendingImageUi
 import io.github.mangi.eta.ui.model.QueuedMessageUi
 import io.github.mangi.eta.ui.model.QuotedMessageUi
+import io.github.mangi.eta.ui.model.SessionStatsPrefixState
 import io.github.mangi.eta.ui.model.SystemNoticeCode
 import io.github.mangi.eta.ui.model.SystemNoticeMessageUi
 import io.github.mangi.eta.ui.model.ThinkingMessageUi
@@ -199,6 +202,10 @@ internal fun AgentChatBody(
     messageEdit: MessageEditUiState?,
     quotedMessage: QuotedMessageUi? = null,
     onReasoningEffortChange: (ReasoningEffort) -> Unit,
+    toolProfile: AgentToolProfile = AgentToolProfile.ALL,
+    onToolProfileSelected: (AgentToolProfile) -> Unit = {},
+    orchestratorEnabled: Boolean = false,
+    onOrchestratorEnabledChange: (Boolean) -> Unit = {},
     onCompactContext: () -> Unit,
     canCompactContext: Boolean,
     onOpenTokenUsageDashboard: () -> Unit = {},
@@ -230,6 +237,8 @@ internal fun AgentChatBody(
     onOpenBrowser: () -> Unit,
     hasEarlierMessages: Boolean = false,
     messageStartIndex: Int = 0,
+    earlierStatsPrefix: SessionStatsPrefixState = SessionStatsPrefixState.Empty,
+    liveTurnUsage: LiveTurnUsageUi? = null,
     historyLoadState: ConversationHistoryLoadState = ConversationHistoryLoadState.Idle,
     onLoadEarlierMessages: () -> Unit = {},
     onHistoryViewportChanged: (Boolean) -> Unit = {},
@@ -263,8 +272,13 @@ internal fun AgentChatBody(
     val isKeyboardVisible = imeBottomPx > 0
     val browserSnapshot = LocalAgentBrowserSession.current?.snapshots?.collectAsStateWithLifecycle()?.value
         ?: BrowserSessionSnapshot()
-    val contextUsage = remember(messages, modelPickerState.selectedModel) {
-        latestContextUsage(messages, modelPickerState.selectedModel)
+    val contextUsage = remember(messages, earlierStatsPrefix, liveTurnUsage, modelPickerState.selectedModel) {
+        latestContextUsage(
+            messages = messages,
+            selectedModel = modelPickerState.selectedModel,
+            earlierStatsPrefix = earlierStatsPrefix,
+            liveTurnUsage = liveTurnUsage,
+        )
     }
     val currentBrowserMessageId = remember(
         visibleMessages,
@@ -388,6 +402,10 @@ internal fun AgentChatBody(
                 onRecallQueuedMessage = onRecallQueuedMessage,
                 onRemoveQueuedMessage = onRemoveQueuedMessage,
                 onReasoningEffortChange = onReasoningEffortChange,
+                toolProfile = toolProfile,
+                onToolProfileSelected = onToolProfileSelected,
+                orchestratorEnabled = orchestratorEnabled,
+                onOrchestratorEnabledChange = onOrchestratorEnabledChange,
                 onCompactContext = onCompactContext,
                 canCompactContext = canCompactContext,
                 onOpenTokenUsageDashboard = onOpenTokenUsageDashboard,
@@ -481,6 +499,10 @@ private fun AgentChatScaffold(
     onRecallQueuedMessage: (String, String) -> Unit,
     onRemoveQueuedMessage: (String) -> Unit,
     onReasoningEffortChange: (ReasoningEffort) -> Unit,
+    toolProfile: AgentToolProfile = AgentToolProfile.ALL,
+    onToolProfileSelected: (AgentToolProfile) -> Unit = {},
+    orchestratorEnabled: Boolean = false,
+    onOrchestratorEnabledChange: (Boolean) -> Unit = {},
     onCompactContext: () -> Unit,
     canCompactContext: Boolean,
     onOpenTokenUsageDashboard: () -> Unit = {},
@@ -584,6 +606,10 @@ private fun AgentChatScaffold(
                 onRecallQueuedMessage = onRecallQueuedMessage,
                 onRemoveQueuedMessage = onRemoveQueuedMessage,
                 onReasoningEffortChange = onReasoningEffortChange,
+                toolProfile = toolProfile,
+                onToolProfileSelected = onToolProfileSelected,
+                orchestratorEnabled = orchestratorEnabled,
+                onOrchestratorEnabledChange = onOrchestratorEnabledChange,
                 onCompactContext = onCompactContext,
                 canCompactContext = canCompactContext,
                 onOpenTokenUsageDashboard = onOpenTokenUsageDashboard,
@@ -691,6 +717,8 @@ internal fun AgentConversationMessages(
     currentBrowserMessageId: String? = null,
     hasEarlierMessages: Boolean = false,
     messageStartIndex: Int = 0,
+    earlierStatsPrefix: SessionStatsPrefixState = SessionStatsPrefixState.Empty,
+    liveTurnUsage: LiveTurnUsageUi? = null,
     historyLoadState: ConversationHistoryLoadState = ConversationHistoryLoadState.Idle,
     onLoadEarlierMessages: () -> Unit = {},
     onHistoryViewportChanged: (Boolean) -> Unit = {},
@@ -773,13 +801,14 @@ internal fun AgentConversationMessages(
         isAtBottom,
         keepBottomAnchored,
         suppressAutoReanchor,
+        historyLoadState,
     ) {
         if (!isListMeasured) return@LaunchedEffect
         val next = resolveKeepBottomAnchored(
             current = keepBottomAnchored,
             isUserDragging = isUserDragging,
             isAtBottom = isAtBottom,
-            suppressAutoReanchor = suppressAutoReanchor,
+            suppressAutoReanchor = suppressAutoReanchor || historyLoadState == ConversationHistoryLoadState.Loading,
         )
         if (next != keepBottomAnchored) {
             onBottomAnchorChanged(next)
@@ -823,10 +852,17 @@ internal fun AgentConversationMessages(
         messageCount = visibleMessages.size,
         hasEarlier = hasEarlierMessages,
         loadState = historyLoadState,
-        enabled = !isStreaming && editTargetMessageId == null,
-        canReleasePages = !isTailRendering && !isBottomSettling,
+        // 流式运行期间允许只读前插不可变历史前缀，仅禁止自动释放旧页，避免打断阅读或竞态改写尾部。
+        enabled = editTargetMessageId == null,
+        canReleasePages = !isStreaming && !isTailRendering && !isBottomSettling,
         keepBottomAnchored = keepBottomAnchored,
-        onBottomAnchorChanged = onBottomAnchorChanged,
+        onBottomAnchorChanged = { anchored ->
+            if (!anchored) {
+                suppressAutoReanchor = true
+                expandSuppressVersion += 1
+            }
+            onBottomAnchorChanged(anchored)
+        },
         onLoadEarlier = onLoadEarlierMessages,
         onViewportChanged = onHistoryViewportChanged,
     )
@@ -1036,7 +1072,7 @@ internal fun AgentConversationMessages(
                     item(key = ChatHistoryBoundaryKey) {
                         AgentHistoryLoadStatus(
                             state = historyLoadState,
-                            enabled = !isStreaming && editTargetMessageId == null,
+                            enabled = editTargetMessageId == null,
                             onRetry = historyPaging.retry,
                         )
                     }
@@ -1416,6 +1452,10 @@ private fun AgentChatBottomBar(
     onRecallQueuedMessage: (String, String) -> Unit,
     onRemoveQueuedMessage: (String) -> Unit,
     onReasoningEffortChange: (ReasoningEffort) -> Unit,
+    toolProfile: AgentToolProfile = AgentToolProfile.ALL,
+    onToolProfileSelected: (AgentToolProfile) -> Unit = {},
+    orchestratorEnabled: Boolean = false,
+    onOrchestratorEnabledChange: (Boolean) -> Unit = {},
     onCompactContext: () -> Unit,
     canCompactContext: Boolean,
     onOpenTokenUsageDashboard: () -> Unit = {},
@@ -1557,6 +1597,10 @@ private fun AgentChatBottomBar(
                 onRecallQueuedMessage = onRecallQueuedMessage,
                 onRemoveQueuedMessage = onRemoveQueuedMessage,
                 onReasoningEffortChange = onReasoningEffortChange,
+                toolProfile = toolProfile,
+                onToolProfileSelected = onToolProfileSelected,
+                orchestratorEnabled = orchestratorEnabled,
+                onOrchestratorEnabledChange = onOrchestratorEnabledChange,
                 onCompactContext = onCompactContext,
                 canCompactContext = canCompactContext,
                 onOpenTokenUsageDashboard = onOpenTokenUsageDashboard,

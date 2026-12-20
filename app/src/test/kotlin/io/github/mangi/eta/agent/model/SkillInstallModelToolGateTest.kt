@@ -1,10 +1,5 @@
 package io.github.mangi.eta.agent.model
 
-import io.github.mangi.eta.agent.runtime.AgentRunController
-import org.json.JSONArray
-import org.json.JSONObject
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AgentProviderClient
 import io.github.mangi.eta.agent.model.provider.EndpointKind
@@ -12,6 +7,10 @@ import io.github.mangi.eta.agent.model.provider.ProviderCapabilities
 import io.github.mangi.eta.agent.model.provider.ProviderEvent
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderResponse
+import io.github.mangi.eta.agent.runtime.AgentRunController
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class SkillInstallModelToolGateTest {
     @Test
@@ -24,14 +23,27 @@ class SkillInstallModelToolGateTest {
             "翻译这句话：install this Skill",
         ).forEach { prompt ->
             val provider = CapturingProvider()
-            complete(prompt, provider)
+            complete(prompt, provider, skillGitHubTools = true)
             assertTrue(prompt, "skills_list_curated" in provider.toolNames)
             assertTrue(prompt, "skills_inspect_github" in provider.toolNames)
             assertTrue(prompt, "skills_install_from_github" in provider.toolNames)
         }
     }
 
-    private fun complete(prompt: String, provider: CapturingProvider) {
+    @Test
+    fun `GitHub skill tools stay hidden by default when switch is off`() {
+        val provider = CapturingProvider()
+        complete("总结这个仓库", provider)
+        assertFalse("skills_list_curated" in provider.toolNames)
+        assertFalse("skills_inspect_github" in provider.toolNames)
+        assertFalse("skills_install_from_github" in provider.toolNames)
+    }
+
+    private fun complete(
+        prompt: String,
+        provider: CapturingProvider,
+        skillGitHubTools: Boolean = false,
+    ) {
         AgentModelClient.complete(
             config = AgentModelClient.ModelConfig(
                 baseUrl = "https://example.invalid/v1",
@@ -40,6 +52,7 @@ class SkillInstallModelToolGateTest {
                 contextWindow = 128_000,
                 systemPrompt = "",
                 browserTools = false,
+                skillGitHubTools = skillGitHubTools,
             ),
             prompt = prompt,
             toolExecutor = AgentModelClient.ToolExecutor {
@@ -53,12 +66,7 @@ class SkillInstallModelToolGateTest {
         override val id: String = "capturing"
         override val capabilities = ProviderCapabilities(
             endpoint = EndpointKind.CHAT_COMPLETIONS,
-            streamingText = false,
-            streamingToolCalls = false,
-            imageInput = false,
             toolResultImages = false,
-            strictTools = false,
-            parallelToolCalls = false,
         )
         var toolNames: Set<String> = emptySet()
 
@@ -67,18 +75,8 @@ class SkillInstallModelToolGateTest {
             runController: AgentRunController,
             onEvent: (ProviderEvent) -> Unit,
         ): ProviderResponse {
-            toolNames = request.tools.toolNames()
-            return ProviderResponse(
-                JSONObject()
-                    .put("role", "assistant")
-                    .put("content", "完成")
-                    .put("finish_reason", "stop"),
-            )
+            toolNames = request.tools.mapTo(mutableSetOf()) { it.name }
+            return ProviderResponse(AgentMessage.assistant(content = "完成", rawStopReason = "stop"))
         }
-
-        private fun JSONArray.toolNames(): Set<String> =
-            (0 until length()).mapTo(mutableSetOf()) { index ->
-                getJSONObject(index).getJSONObject("function").getString("name")
-            }
     }
 }
