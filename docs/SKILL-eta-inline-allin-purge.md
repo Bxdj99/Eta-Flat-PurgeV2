@@ -11,15 +11,15 @@ description: Eta Flat 内嵌 All In 网关与 ETA-purge 的完整移植、构建
 
 ```bash
 # 成品分支（所有内嵌改动都在这，最快路径）
-git clone -b por-allin-purge https://github.com/Bxdj99/Eta-por.git eta-flat
+git clone https://github.com/Bxdj99/Eta-Flat-Allin-Purge.git eta-flat
 cd eta-flat
 ./scripts/build-inline.sh :app:assembleCoexist   # 脚本在仓库里，换机后自带
 ```
 
 | 项 | 值 |
 |---|---|
-| **成品仓库** | `https://github.com/Bxdj99/Eta-por` |
-| **成品分支** | `por-allin-purge`（已推送，取分支最新即可，不要记死 commit 号） |
+| **成品仓库** | `https://github.com/Bxdj99/Eta-Flat-Allin-Purge` |
+| **成品分支** | `main`（已推送，取分支最新即可，不要记死 commit 号） |
 | 宿主上游 | `https://github.com/ZhengNan-dev/eta-flat`（remote=origin） |
 | All In 上游 | `https://github.com/xunianooo/All-in` Releases |
 | 本地工作目录 | `/workspace/eta-flat` |
@@ -47,10 +47,10 @@ Eta Flat (io.github.mangi.eta / .coexist)   ← 宿主，最终产物
 
 | 项 | 值 |
 |---|---|
-| Eta Flat | 4.3.0 / versionCode 2026120802 |
-| All In | 1.3.1-test / Build 264 |
+| Eta Flat | 4.7.0 / versionCode 2026122001 |
+| All In | 1.3.14-test / Build 291 |
 | ETA-purge 骨架 | 3.7.2-embed |
-| 产物 | `app/build/outputs/apk/coexist/Eta-v4.3.0-coexist.apk` |
+| 产物 | `app/build/outputs/apk/coexist/Eta-v4.7.0-coexist.apk` |
 
 ---
 
@@ -540,7 +540,7 @@ cp -a allin-new/app/src/main/assets/. app/src/main/assets/
 ## 9. 验证方法
 
 ```bash
-APK=app/build/outputs/apk/coexist/Eta-v4.3.0-coexist.apk
+APK=app/build/outputs/apk/coexist/Eta-v4.7.0-coexist.apk
 for d in $(unzip -l "$APK" | grep -oE 'classes[0-9]*\.dex'); do unzip -p "$APK" "$d"; done > /tmp/all.dex
 
 # 保活符号必须为 0
@@ -585,7 +585,7 @@ dumpsys package io.github.mangi.eta.coexist | grep -E "versionName|lastUpdateTim
 
 ```bash
 # 最快路径（推荐）：直接拉成品分支
-git clone -b por-allin-purge https://github.com/Bxdj99/Eta-por.git eta-flat
+git clone https://github.com/Bxdj99/Eta-Flat-Allin-Purge.git eta-flat
 cd eta-flat
 ./scripts/build-inline.sh :app:assembleCoexist   # 脚本在仓库里，换机后自带
 cp app/build/outputs/apk/coexist/*.apk /data/local/tmp/eta.apk
@@ -603,7 +603,7 @@ pm install -r -d /data/local/tmp/eta.apk
 （会话结束）虚拟屏即被拆，屏上的应用任务被 `FLAG_DESTROY_CONTENT_ON_REMOVAL` 一起清掉
 （虚拟屏上开的 aTrust 会丢窗口）。
 
-**改动 5 个文件**（均在 `por-allin-purge`，提交 `7f495148 / e9cb55c6 / ab8b0664 / 96052c28`）：
+**改动 5 个文件**（均在 `main`，提交 `7f495148 / e9cb55c6 / ab8b0664 / 96052c28`）：
 
 | 文件 | 改了什么 |
 |---|---|
@@ -614,6 +614,30 @@ pm install -r -d /data/local/tmp/eta.apk
 | `config/Prefs.kt` | `getAgentInt(key, default)` / `setAgentInt(key, value)` |
 | `ui/screens/settings/SettingsScreen.kt` | 设置页虚拟屏开关下方加「虚拟屏保留时间」`GlassDropdownPreference` + import `VirtualDisplayTuning`、`Icons.Rounded.Timer` |
 
-**同步上游时**：这些文件 v4.5.0 基线里上游没动过，冲突就按上表保留；`VirtualDisplayTuning.kt`
+**同步上游时**：这些文件 v4.7.0 合并时是自动合并（无冲突），冲突就按上表保留；`VirtualDisplayTuning.kt`
 是新文件，取 ours。验证：虚拟屏开应用 → 结束会话 → 顶部应出现带微缩预览的胶囊小窗，虚拟屏
 保持 `state ON`；详情见 `docs/INLINE-PORT.md` 8.5。
+
+---
+
+## 8.6 同步记录（2026-12-20：Eta Flat v4.7.0 + All In 1.3.14-test Build 291）
+
+**宿主**：`git fetch origin && git merge origin/feat/chat-flat-rich-ui`（merge commit `e655f0b2`，上游 `a29bc3ac`）。3 个冲突文件：
+
+- `agent/model/provider/openai/OpenAiRequestMessages.kt`：v4.6 起 API 从 `JSONArray` 改成 `List<AgentMessage>`。保留注入需改成
+  `val built = JSONArray().also { out -> ... }` 然后 `return PurgeRuntime.injectChatCompletions(built)`；
+  `responsesInstructions(source: List<AgentMessage>) = PurgeRuntime.injectInstructions(collectInstructions(source))`；补 `import io.github.mangi.eta.purge.PurgeRuntime`。
+  旧版的 `ChatToolCallHistory.repairCompleteBatches`、`RESPONSES_INSTRUCTION_ROLES` 已随上游重构消失，不用再找。
+- `config/Prefs.kt`：保留我们的 `getAgentInt/setAgentInt` + 上游新增的 `getLocalString`（两边都留）。
+- `ui/screens/settings/SettingsScreen.kt`：import 两边都留；`virtualDisplayRetainTitle` 与 `appInspectTitle/appInspectSummary` 都留；
+  虚拟屏保留时间行 + AppInspect 行两行并存（`AppInspectSettingsRow` 块的结尾 `)` 是公共尾部，拼的时候别重复）。
+
+**All In**：1.3.11 → 1.3.14，17 个 java + `dashboard.html` 做三方合并（base=/workspace/allin-1311/All-in-1.3.11-test、
+theirs=/workspace/allin291/x/All-in-1.3.14-test）全部零冲突；新增 `WorkBuddyRotation.java`；
+`default_quirks.json` 直接取新（我们没改过）。保活 14 类仍按第 6 节删除，manifest 上游无改动（仍只留 3 个组件），
+只更新了注释为 1.3.14-test / Build 291。合并后复查：GatewayServer 保活端点删除与 dashboard 5 处 early-return 仍在。
+
+**构建**：`./scripts/build-inline.sh :app:assembleCoexist` → `Eta-v4.7.0-coexist.apk`（14,840,369 B），debug 签名
+（SHA-256 `8b7bb106…`）与已装 4.5.0 一致，可直接 `pm install -r`。
+验证：keepalive 符号 0 / allin-checkin 1 / token-maintenance 1 / checkAppUpdate 0 / dashboard requestAppUpdate 0 /
+eta_purge 31 / dashboard.html 1 / Purge 面板 1。

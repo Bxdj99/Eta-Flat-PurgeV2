@@ -24,10 +24,10 @@ Eta Flat (io.github.mangi.eta / .coexist)   ← 宿主，最终产物
 
 | 项 | 值 | 位置 |
 |---|---|---|
-| 宿主 Eta Flat | 4.3.0 (2026120802) | `app/build.gradle.kts` L83-84 |
-| 内嵌 All In | 1.3.1-test (Build 264) | `app/src/main/java/com/gaeul/allin/` |
+| 宿主 Eta Flat | 4.7.0 (2026122001) | `app/build.gradle.kts` L83-84 |
+| 内嵌 All In | 1.3.14-test (Build 291) | `app/src/main/java/com/gaeul/allin/` |
 | ETA-purge 骨架 | 3.7.2-embed | `app/src/main/assets/eta_purge/` |
-| 构建产物 | `Eta-v4.3.0-coexist.apk` | `app/build/outputs/apk/coexist/` |
+| 构建产物 | `Eta-v4.7.0-coexist.apk` | `app/build/outputs/apk/coexist/` |
 | 推送仓库 | `https://github.com/Bxdj99/Eta-por` 分支 `por-allin-purge` | git remote `bxdj` |
 
 ---
@@ -284,13 +284,13 @@ exec ./gradlew "$@" --offline
 ./scripts/build-inline.sh :app:assembleRelease        # 主包（io.github.mangi.eta）
 ```
 
-产物：`app/build/outputs/apk/coexist/Eta-v4.3.0-coexist.apk`
+产物：`app/build/outputs/apk/coexist/Eta-v4.7.0-coexist.apk`
 
 ### 7.3 安装
 
 ```bash
 # /storage/emulated/0 是 fuse，system_server 读不了，必须先拷到 /data/local/tmp
-cp app/build/outputs/apk/coexist/Eta-v4.3.0-coexist.apk /data/local/tmp/eta.apk
+cp app/build/outputs/apk/coexist/Eta-v4.7.0-coexist.apk /data/local/tmp/eta.apk
 pm install -r -d /data/local/tmp/eta.apk
 ```
 
@@ -421,7 +421,7 @@ agent 一收尾（会话结束）虚拟屏即被拆，屏上的应用任务被 `
 | `config/Prefs.kt` | 新增 `getAgentInt(key, default)` / `setAgentInt(key, value)` |
 | `ui/screens/settings/SettingsScreen.kt` | 设置页「增强」组虚拟屏开关下方新增 `GlassDropdownPreference`「虚拟屏保留时间」，import `VirtualDisplayTuning` 与 `Icons.Rounded.Timer` |
 
-**同步上游时怎么保住**：这几个文件上游都没动过（v4.5.0 基线），`git merge origin/...` 若冲突，
+**同步上游时怎么保住**：这几个文件 v4.7.0 合并时是自动合并（无冲突），`git merge origin/...` 若冲突，
 按上表逐项保留；新增文件 `VirtualDisplayTuning.kt` 冲突时取 ours。改动在
 `por-allin-purge` 分支的 `7f495148 / e9cb55c6 / ab8b0664 / 96052c28` 四个提交里，可直接
 `git show <sha> --stat` 对照。
@@ -445,7 +445,7 @@ git fetch --unshallow origin
 git remote add bxdj https://github.com/Bxdj99/Eta-por.git
 
 # 3. 拉 All In 源码包
-curl -sL -o src.zip "https://github.com/xunianooo/All-in/releases/download/1.3.1-test/All-in-1.3.1-test-264-src.zip"
+curl -sL -o src.zip "https://github.com/xunianooo/All-in/releases/download/v1.3.14-test/All-in-1.3.14-test-291-src.zip"
 unzip -q src.zip -d allin-src
 
 # 4. 复制源码/assets/资源（第四节）
@@ -462,7 +462,7 @@ unzip -q src.zip -d allin-src
 ./scripts/build-inline.sh :app:assembleCoexist
 
 # 10. 安装
-cp app/build/outputs/apk/coexist/Eta-v4.3.0-coexist.apk /data/local/tmp/eta.apk
+cp app/build/outputs/apk/coexist/Eta-v4.7.0-coexist.apk /data/local/tmp/eta.apk
 pm install -r -d /data/local/tmp/eta.apk
 ```
 
@@ -493,7 +493,7 @@ git checkout feat/chat-flat-rich-ui      # 或上游当前主分支
 git remote add bxdj https://github.com/Bxdj99/Eta-por.git
 ```
 
-当前基线（2026-12-10）：宿主 tag `v4.3.0` = commit `fffb5239208adae89ed6677dca8f34c6cd5df139`。
+当前基线（2026-12-20）：宿主 tag `v4.7.0` = commit `a29bc3ac32da1448c5370e95d08c11fe64955a31`。
 上游更新后以新 HEAD 为准。
 
 ### 10.2 拉最新 All In 源码包
@@ -506,8 +506,8 @@ curl -sL -o src.zip "<上面查到的 src.zip 地址>"
 unzip -q src.zip -d allin-src
 ```
 
-当前基线：All In `1.3.1-test` / Build 264，src.zip SHA256
-`c54b01250d0545189b6b4ab8fd32e926fad8eaff95617938d682dd748b3a14cf`。
+当前基线：All In `1.3.14-test` / Build 291，src.zip SHA256
+`beb58dd86bcc5962f426719f5987d5a71853d28c0eea68dd18020dfd25772352`。
 上游更新后以新 release 为准。
 
 ### 10.3 复制源码和资源

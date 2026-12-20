@@ -39,7 +39,7 @@ export JAVA_HOME=/你的/jdk-25
 产物：
 
 ```
-app/build/outputs/apk/coexist/Eta-v4.5.0-coexist.apk     # 包名 io.github.mangi.eta.coexist
+app/build/outputs/apk/coexist/Eta-v4.7.0-coexist.apk     # 包名 io.github.mangi.eta.coexist
 ```
 
 ### 常用变体
@@ -74,7 +74,7 @@ export ETA_RELEASE_KEY_PASSWORD=xxxx
 ## 四、安装
 
 ```bash
-adb install -r -d app/build/outputs/apk/coexist/Eta-v4.5.0-coexist.apk
+adb install -r -d app/build/outputs/apk/coexist/Eta-v4.7.0-coexist.apk
 ```
 
 > 签名与已装版本不一致时必须先卸载（或设备已核心破解）。`-d` 允许版本号回退。
