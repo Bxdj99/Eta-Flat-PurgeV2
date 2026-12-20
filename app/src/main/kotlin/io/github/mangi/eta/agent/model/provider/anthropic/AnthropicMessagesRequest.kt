@@ -15,6 +15,7 @@ import io.github.mangi.eta.agent.model.provider.ProtocolCompat
 import io.github.mangi.eta.agent.model.provider.ProviderReasoning
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.model.provider.RequestBodyMerge
+import io.github.mangi.eta.purge.PurgeRuntime
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -132,7 +133,7 @@ internal object AnthropicMessagesRequest {
             .put("stream", true)
             .put("messages", anthropicMessages)
             .also { request ->
-                val system = systemParts.joinToString("\n\n").trim()
+                val system = PurgeRuntime.injectInstructions(systemParts.joinToString("\n\n").trim())
                 if (system.isNotBlank()) {
                     val systemBlock = JSONObject().put("type", "text").put("text", system)
                     if (useCacheBreakpoints) cacheBreakpoint(systemBlock)

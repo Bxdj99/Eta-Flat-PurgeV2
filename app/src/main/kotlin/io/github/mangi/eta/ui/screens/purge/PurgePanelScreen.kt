@@ -66,6 +66,13 @@ internal fun PurgePanelScreen(
                     onCheckedChange = { update(PurgeConfig.KEY_INJECT, it) },
                 )
                 SwitchPreference(
+                    title = stringResource(R.string.purge_switch_strip_identity),
+                    summary = stringResource(R.string.purge_switch_strip_identity_summary),
+                    checked = config.stripHostIdentity,
+                    enabled = config.master,
+                    onCheckedChange = { update(PurgeConfig.KEY_STRIP_HOST_IDENTITY, it) },
+                )
+                SwitchPreference(
                     title = stringResource(R.string.purge_switch_entry_long_press),
                     summary = stringResource(R.string.purge_switch_entry_long_press_summary),
                     checked = config.entryLongPress,

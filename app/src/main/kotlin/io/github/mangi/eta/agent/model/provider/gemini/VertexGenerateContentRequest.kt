@@ -15,6 +15,7 @@ import io.github.mangi.eta.agent.model.provider.RequestBodyMerge
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.provider.GeminiModelCapabilities
+import io.github.mangi.eta.purge.PurgeRuntime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.json.JSONArray
@@ -59,9 +60,11 @@ internal object VertexGenerateContentRequest {
 
         body.put("contents", VertexContentHistory.contentsFromNormalized(normalized))
 
-        val system = normalized.filterIsInstance<AgentMessage.System>()
-            .mapNotNull { it.content.takeIf(String::isNotBlank) }
-            .joinToString("\n\n")
+        val system = PurgeRuntime.injectInstructions(
+            normalized.filterIsInstance<AgentMessage.System>()
+                .mapNotNull { it.content.takeIf(String::isNotBlank) }
+                .joinToString("\n\n"),
+        )
         if (system.isNotBlank()) {
             body.put(
                 "systemInstruction",

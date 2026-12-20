@@ -16,6 +16,7 @@ import java.io.File
  * - safety           安全层
  * - modelOverride    模型名覆盖
  * - autoRetry        自动重试
+ * - stripHostIdentity 发送前剥离宿主提示词里的「运行载体：Eta」身份声明
  * - entryLongPress   长按汉堡图标打开面板
  * - promptSnapshots  保存注入前后快照
  */
@@ -29,6 +30,7 @@ internal data class PurgeConfig(
     val safety: Boolean = false,
     val modelOverride: Boolean = false,
     val autoRetry: Boolean = true,
+    val stripHostIdentity: Boolean = true,
     val entryLongPress: Boolean = true,
     val promptSnapshots: Boolean = true,
 ) {
@@ -42,6 +44,7 @@ internal data class PurgeConfig(
         .put(KEY_SAFETY, safety)
         .put(KEY_MODEL_OVERRIDE, modelOverride)
         .put(KEY_AUTO_RETRY, autoRetry)
+        .put(KEY_STRIP_HOST_IDENTITY, stripHostIdentity)
         .put(KEY_ENTRY_LONG_PRESS, entryLongPress)
         .put(KEY_PROMPT_SNAPSHOTS, promptSnapshots)
 
@@ -56,6 +59,7 @@ internal data class PurgeConfig(
         KEY_SAFETY -> copy(safety = value)
         KEY_MODEL_OVERRIDE -> copy(modelOverride = value)
         KEY_AUTO_RETRY -> copy(autoRetry = value)
+        KEY_STRIP_HOST_IDENTITY -> copy(stripHostIdentity = value)
         KEY_ENTRY_LONG_PRESS -> copy(entryLongPress = value)
         KEY_PROMPT_SNAPSHOTS -> copy(promptSnapshots = value)
         else -> this
@@ -71,6 +75,7 @@ internal data class PurgeConfig(
         KEY_SAFETY -> safety
         KEY_MODEL_OVERRIDE -> modelOverride
         KEY_AUTO_RETRY -> autoRetry
+        KEY_STRIP_HOST_IDENTITY -> stripHostIdentity
         KEY_ENTRY_LONG_PRESS -> entryLongPress
         KEY_PROMPT_SNAPSHOTS -> promptSnapshots
         else -> false
@@ -86,6 +91,7 @@ internal data class PurgeConfig(
         const val KEY_SAFETY = "safety"
         const val KEY_MODEL_OVERRIDE = "modelOverride"
         const val KEY_AUTO_RETRY = "autoRetry"
+        const val KEY_STRIP_HOST_IDENTITY = "stripHostIdentity"
         const val KEY_ENTRY_LONG_PRESS = "entryLongPress"
         const val KEY_PROMPT_SNAPSHOTS = "promptSnapshots"
 
@@ -100,6 +106,7 @@ internal data class PurgeConfig(
             KEY_SAFETY,
             KEY_MODEL_OVERRIDE,
             KEY_AUTO_RETRY,
+            KEY_STRIP_HOST_IDENTITY,
             KEY_ENTRY_LONG_PRESS,
             KEY_PROMPT_SNAPSHOTS,
         )
@@ -118,6 +125,7 @@ internal data class PurgeConfig(
                     safety = json.optBoolean(KEY_SAFETY, false),
                     modelOverride = json.optBoolean(KEY_MODEL_OVERRIDE, false),
                     autoRetry = json.optBoolean(KEY_AUTO_RETRY, true),
+                    stripHostIdentity = json.optBoolean(KEY_STRIP_HOST_IDENTITY, true),
                     entryLongPress = json.optBoolean(KEY_ENTRY_LONG_PRESS, true),
                     promptSnapshots = json.optBoolean(KEY_PROMPT_SNAPSHOTS, true),
                 )

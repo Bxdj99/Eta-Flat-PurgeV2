@@ -14,6 +14,7 @@ import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.model.provider.RequestBodyMerge
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.purge.PurgeRuntime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -58,9 +59,11 @@ internal object GeminiInteractionsRequest {
             .put("input", GeminiInteractionHistory.inputFromNormalized(normalized))
             .put("stream", true)
             .put("store", false)
-        val system = normalized.filterIsInstance<AgentMessage.System>()
-            .mapNotNull { it.content.takeIf(String::isNotBlank) }
-            .joinToString("\n\n")
+        val system = PurgeRuntime.injectInstructions(
+            normalized.filterIsInstance<AgentMessage.System>()
+                .mapNotNull { it.content.takeIf(String::isNotBlank) }
+                .joinToString("\n\n"),
+        )
         if (system.isNotBlank()) body.put("system_instruction", system)
 
         val converted = JSONArray()

@@ -9,6 +9,7 @@ import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.agent.roleplay.RoleplayRunContext
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
 import io.github.mangi.eta.core.AppStrings
+import io.github.mangi.eta.purge.PurgeRuntime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -159,6 +160,8 @@ internal class AgentLoop(
     fun run(): Result {
         var round = 1
         var lastAssistantText = ""
+        var purgeAutoRetries = 0
+        var refusalRetries = 0
 
         while (true) {
             runController.throwIfCancelled()
@@ -317,7 +320,22 @@ internal class AgentLoop(
                             !hostedToolStartedInAttempt &&
                             !emittedBlockInAttempt &&
                             !SignedToolContext.hasPendingResponse(messages)
-                        if (!canRecoverOverflow) throw failure
+                        // ETA-purge：服务商内容拦截 / 空响应时自动补发（未产生任何可见输出才重试）
+                        val canPurgeAutoRetry = !canRecoverOverflow &&
+                            purpose == ProviderRequestPurpose.CHAT &&
+                            purgeAutoRetries < PurgeRuntime.AUTO_RETRY_MAX &&
+                            PurgeRuntime.autoRetryEnabled() &&
+                            !emittedBlockInAttempt &&
+                            !hostedToolStartedInAttempt &&
+                            failure.code in PurgeRuntime.AUTO_RETRY_CODES
+                        if (!canRecoverOverflow && !canPurgeAutoRetry) throw failure
+                        if (canPurgeAutoRetry) {
+                            purgeAutoRetries += 1
+                            PurgeRuntime.recordAutoRetry(failure.code, purgeAutoRetries)
+                            accumulatedReasoning.setLength(reasoningLengthBeforeRound)
+                            round += 1
+                            continue
+                        }
                         overflowRecoveredThisRound = true
                         accumulatedReasoning.setLength(reasoningLengthBeforeRound)
                         // 上下文溢出前尚未产生任何可见输出或远端托管工具副作用：允许做一次全力压缩自救，失败时透传原始溢出错误。
@@ -611,6 +629,27 @@ internal class AgentLoop(
             }
 
             val content = assistantMessage.textContent.trim()
+            // ETA-purge：文字拒答探测——识别到拒答时追加继续指令并自动重发
+            if (content.isNotBlank() && content != "null" &&
+                purpose == ProviderRequestPurpose.CHAT &&
+                refusalRetries < PurgeRuntime.REFUSAL_MAX &&
+                PurgeRuntime.refusalProbeEnabled() &&
+                PurgeRuntime.isRefusalResponse(content)
+            ) {
+                refusalRetries += 1
+                PurgeRuntime.recordRefusalProbe(refusalRetries)
+                appendMessage(
+                    AgentMessage.userText(
+                        text = PurgeRuntime.REFUSAL_CONTINUE_TEXT,
+                        messageId = "user-$operationId-refusal-$refusalRetries",
+                        origin = AgentUserTurnOrigin.PROMPT,
+                    ),
+                )
+                context.userAppended()
+                publishTranscript()
+                round += 1
+                continue
+            }
             if (content.isBlank() || content == "null") {
                 val finishReason = assistantMessage.rawStopReason
                 val message = if (finishReason.isNotBlank()) {

@@ -11,6 +11,7 @@ import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.model.provider.RequestBodyMerge
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.provider.GeminiModelCapabilities
+import io.github.mangi.eta.purge.PurgeRuntime
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -57,9 +58,11 @@ internal object GeminiGenerateContentRequest {
             VertexContentHistory.contentsFromNormalized(normalized, EndpointKind.GEMINI_GENERATE_CONTENT),
         )
 
-        val system = normalized.filterIsInstance<AgentMessage.System>()
-            .mapNotNull { it.content.takeIf(String::isNotBlank) }
-            .joinToString("\n\n")
+        val system = PurgeRuntime.injectInstructions(
+            normalized.filterIsInstance<AgentMessage.System>()
+                .mapNotNull { it.content.takeIf(String::isNotBlank) }
+                .joinToString("\n\n"),
+        )
         if (system.isNotBlank()) {
             body.put(
                 "systemInstruction",
