@@ -36,7 +36,7 @@ internal object ResponsesRequestBuilder {
         )
         val input = buildInput(normalized)
         val responseTools = buildTools(tools, config.usesHostedWebSearch)
-        val instructions = OpenAiRequestMessages.responsesInstructions(normalized)
+        val instructions = OpenAiRequestMessages.responsesInstructions(normalized, purpose)
             .ifBlank { config.systemPrompt }
         val request = JSONObject()
         mergeExtraBody(request, config.extraBodyJson)

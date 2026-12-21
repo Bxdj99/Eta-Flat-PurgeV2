@@ -59,11 +59,14 @@ internal object GeminiInteractionsRequest {
             .put("input", GeminiInteractionHistory.inputFromNormalized(normalized))
             .put("stream", true)
             .put("store", false)
-        val system = PurgeRuntime.injectInstructions(
-            normalized.filterIsInstance<AgentMessage.System>()
-                .mapNotNull { it.content.takeIf(String::isNotBlank) }
-                .joinToString("\n\n"),
-        )
+        val rawSystem = normalized.filterIsInstance<AgentMessage.System>()
+            .mapNotNull { it.content.takeIf(String::isNotBlank) }
+            .joinToString("\n\n")
+        val system = if (purpose == ProviderRequestPurpose.CHAT) {
+            PurgeRuntime.injectInstructions(rawSystem)
+        } else {
+            rawSystem
+        }
         if (system.isNotBlank()) body.put("system_instruction", system)
 
         val converted = JSONArray()

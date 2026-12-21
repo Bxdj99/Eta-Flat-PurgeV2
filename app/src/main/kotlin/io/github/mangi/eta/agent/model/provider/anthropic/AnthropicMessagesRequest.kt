@@ -133,7 +133,12 @@ internal object AnthropicMessagesRequest {
             .put("stream", true)
             .put("messages", anthropicMessages)
             .also { request ->
-                val system = PurgeRuntime.injectInstructions(systemParts.joinToString("\n\n").trim())
+                val rawSystem = systemParts.joinToString("\n\n").trim()
+                val system = if (purpose == ProviderRequestPurpose.CHAT) {
+                    PurgeRuntime.injectInstructions(rawSystem)
+                } else {
+                    rawSystem
+                }
                 if (system.isNotBlank()) {
                     val systemBlock = JSONObject().put("type", "text").put("text", system)
                     if (useCacheBreakpoints) cacheBreakpoint(systemBlock)

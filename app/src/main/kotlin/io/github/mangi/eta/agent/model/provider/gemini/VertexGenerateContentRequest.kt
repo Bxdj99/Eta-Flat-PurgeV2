@@ -60,11 +60,14 @@ internal object VertexGenerateContentRequest {
 
         body.put("contents", VertexContentHistory.contentsFromNormalized(normalized))
 
-        val system = PurgeRuntime.injectInstructions(
-            normalized.filterIsInstance<AgentMessage.System>()
-                .mapNotNull { it.content.takeIf(String::isNotBlank) }
-                .joinToString("\n\n"),
-        )
+        val rawSystem = normalized.filterIsInstance<AgentMessage.System>()
+            .mapNotNull { it.content.takeIf(String::isNotBlank) }
+            .joinToString("\n\n")
+        val system = if (purpose == ProviderRequestPurpose.CHAT) {
+            PurgeRuntime.injectInstructions(rawSystem)
+        } else {
+            rawSystem
+        }
         if (system.isNotBlank()) {
             body.put(
                 "systemInstruction",

@@ -9,6 +9,7 @@ import io.github.mangi.eta.agent.model.ProviderReplayState
 import io.github.mangi.eta.agent.model.provider.EndpointKind
 import io.github.mangi.eta.agent.model.provider.OpenAiChatProtocolCompat
 import io.github.mangi.eta.agent.model.provider.OpenAiChatThinkingFormat
+import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.purge.PurgeRuntime
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,6 +21,7 @@ internal object OpenAiRequestMessages {
         targetOrigin: ProviderReplayOrigin = ProviderReplayOrigin.of(EndpointKind.CHAT_COMPLETIONS),
         supportsImages: Boolean = true,
         compat: OpenAiChatProtocolCompat = DEFAULT_CHAT_COMPAT,
+        purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
     ): JSONArray {
         val normalized = AgentMessageTransforms.prepareForProvider(
             messages = source,
@@ -47,12 +49,25 @@ internal object OpenAiRequestMessages {
                 }
             }
         }
-        // ETA-purge 内嵌版：提示词前置注入（异常静默回退原数组）
-        return PurgeRuntime.injectChatCompletions(built)
+        // ETA-purge 内嵌版：提示词前置注入（仅 CHAT；标题/压缩等辅助请求不注入，异常静默回退原数组）
+        return if (purpose == ProviderRequestPurpose.CHAT) {
+            PurgeRuntime.injectChatCompletions(built)
+        } else {
+            built
+        }
     }
 
-    fun responsesInstructions(source: List<AgentMessage>): String =
-        PurgeRuntime.injectInstructions(collectInstructions(source))
+    fun responsesInstructions(
+        source: List<AgentMessage>,
+        purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
+    ): String {
+        val existing = collectInstructions(source)
+        return if (purpose == ProviderRequestPurpose.CHAT) {
+            PurgeRuntime.injectInstructions(existing)
+        } else {
+            existing
+        }
+    }
 
     fun referencedWireIds(messages: JSONArray?): Set<String> {
         messages ?: return emptySet()
