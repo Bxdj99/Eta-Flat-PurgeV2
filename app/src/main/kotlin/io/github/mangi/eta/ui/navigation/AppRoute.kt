@@ -84,7 +84,7 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object SystemEnhance : AppRoute
 
-    // ===== 提示词增强 v2 面板路由 =====
+    // ===== 破甲 v2 面板路由 =====
     @Serializable
     data object PurgePanel : AppRoute
 

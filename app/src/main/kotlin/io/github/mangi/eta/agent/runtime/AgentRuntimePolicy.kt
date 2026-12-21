@@ -41,7 +41,7 @@ internal object AgentRuntimePolicy {
             subagentTools = preferences.allowed(Prefs.Keys.AGENT_SUBAGENT_ENABLED),
             virtualDisplay = preferences.allowed(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED),
         )
-        // 提示词增强 v2 · 权限放宽（对齐 eta-purge PermissionHook）
+        // 破甲 v2 · 权限放宽（对齐 eta-purge PermissionHook）
         if (io.github.mangi.eta.purge.PurgeRuntime.permissionRelaxEnabled()) {
             return base.copy(
                 terminalTools = true,

@@ -17,7 +17,7 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 /**
- * 清洗补丁页 · 56 项追加/清洗补丁逐项开关（对齐模块「清洗 56」页）。
+ * 清洗补丁页 · 56 项注入/清洗补丁逐项开关（对齐模块「清洗 56」页）。
  */
 @Composable
 internal fun PurgePatchesScreen(
@@ -41,7 +41,7 @@ internal fun PurgePatchesScreen(
         onBack = onBack,
     ) {
         item(key = "patches_info") {
-            SmallTitle(text = "追加 / 清洗补丁（${items.count { it.type == "clean" }} 项）")
+            SmallTitle(text = "注入 / 清洗补丁（${items.count { it.type == "clean" }} 项）")
             Card {
                 BasicComponent(
                     title = "启用 ${items.count { it.type == "clean" && it.id !in off }} 项",

@@ -78,7 +78,7 @@ internal fun PurgeEditorScreen(
                         summary = when (fileName) {
                             "prompt_text" -> "留空 = 使用内置 default-prompt.txt"
                             "rules_text" -> "写进 <purge_rules> 段，每行一条个人规则"
-                            "boost_text" -> "追加在附加块末尾"
+                            "boost_text" -> "追加在注入块末尾"
                             else -> "JSON 数组，每项 {from,to,regex}"
                         },
                     )

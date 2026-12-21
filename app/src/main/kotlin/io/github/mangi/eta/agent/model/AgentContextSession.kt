@@ -155,7 +155,7 @@ internal class AgentContextSession(
                     errorDetail = modelFailure?.message.orEmpty(),
                 ),
             )
-            // 提示词增强 v2 · 压缩保护（对齐 eta-purge CompactionHook）：失败吞掉，继续用未压缩上下文
+            // 破甲 v2 · 压缩保护（对齐 eta-purge CompactionHook）：失败吞掉，继续用未压缩上下文
             if (!final && io.github.mangi.eta.purge.PurgeRuntime.compactionGuardEnabled() &&
                 !Thread.currentThread().isInterrupted
             ) return

@@ -18,7 +18,7 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
 /**
- * 增强体检 · 状态、附加计数、补丁命中与事件流。
+ * 破甲体检 · 状态、注入计数、补丁命中与事件流。
  */
 @Composable
 internal fun PurgeStatusScreen(
@@ -30,7 +30,7 @@ internal fun PurgeStatusScreen(
     var message by remember { mutableStateOf<String?>(null) }
 
     ScaffoldPage(
-        title = "增强体检",
+        title = "破甲体检",
         onBack = onBack,
     ) {
         item(key = "purge_status_link") {
@@ -45,22 +45,22 @@ internal fun PurgeStatusScreen(
         item(key = "purge_status_prompt") {
             SmallTitle(text = "提示词")
             Card {
-                BasicComponent(title = "默认附加稿", summary = "${status.promptChars} 字符")
-                BasicComponent(title = "实际附加块", summary = "${status.injectChars} 字符（含规则/boost/指令/优先级声明）")
+                BasicComponent(title = "默认注入稿", summary = "${status.promptChars} 字符")
+                BasicComponent(title = "实际注入块", summary = "${status.injectChars} 字符（含规则/boost/指令/优先级声明）")
                 BasicComponent(title = "清洗补丁", summary = "共 ${status.patchTotal} 项 · 启用 ${status.activeCount} 项")
                 BasicComponent(title = "累计命中", summary = "${status.patchHits} 次")
             }
         }
 
         item(key = "purge_status_inject") {
-            SmallTitle(text = "附加")
+            SmallTitle(text = "注入")
             Card {
-                BasicComponent(title = "附加次数", summary = "${status.injectCount} 次")
+                BasicComponent(title = "注入次数", summary = "${status.injectCount} 次")
                 BasicComponent(
-                    title = "最近附加",
+                    title = "最近注入",
                     summary = if (status.lastInjectAt > 0) PurgeStore.formatTime(status.lastInjectAt) else "—",
                 )
-                BasicComponent(title = "最近附加详情", summary = status.lastInjectState)
+                BasicComponent(title = "最近注入详情", summary = status.lastInjectState)
                 BasicComponent(title = "事件流", summary = "${status.eventCount} 条")
             }
         }
@@ -84,7 +84,7 @@ internal fun PurgeStatusScreen(
                 )
                 ArrowPreference(
                     title = "导出诊断包",
-                    summary = "保存到 Download/增强/",
+                    summary = "保存到 Download/破甲/",
                     onClick = {
                         scope.launch {
                             val f = withContext(Dispatchers.IO) { PurgeStore.exportDiagnostics(context) }

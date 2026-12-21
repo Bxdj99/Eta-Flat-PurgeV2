@@ -7,7 +7,7 @@ import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 /**
- * 56 项追加/清洗补丁（assets/eta_purge/patches.json，与 eta-purge 1.7.6 模块同一张表）。
+ * 56 项注入/清洗补丁（assets/eta_purge/patches.json，与 eta-purge 1.7.6 模块同一张表）。
  *
  * 语义对齐模块 PatchEngine：
  * - 每项可按 patch_off 单独关闭；
@@ -104,7 +104,7 @@ internal object PurgePatches {
         return out
     }
 
-    /** 所有启用的 inject 类补丁的指令文本（拼到附加块末尾）。 */
+    /** 所有启用的 inject 类补丁的指令文本（拼到注入块末尾）。 */
     fun directives(off: Set<Int>): String {
         val sb = StringBuilder()
         for (it in items) {
