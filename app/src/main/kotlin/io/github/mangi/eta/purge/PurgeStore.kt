@@ -15,7 +15,6 @@ import java.util.zip.ZipOutputStream
  *   config.json          配置（字段名同模块）
  *   default-prompt.txt   默认注入稿（37KB 宿主规则复刻稿）
  *   patches.json         56 项注入/清洗补丁
- *   rules/ scenes/       规则方案与场景库
  *   events.jsonl status.json prompt-before/after.json
  */
 internal object PurgeStore {
@@ -82,39 +81,6 @@ internal object PurgeStore {
         val next = if (enabled) emptySet() else ids.toSet()
         return saveConfig(context, cfg.copy(patchOff = next.sorted().joinToString(",")))
     }
-
-    // ---------------------------------------------------------------- 规则库
-
-    data class Rule(val id: String, val chars: Int, val preview: String, val active: Boolean)
-
-    private fun rulesDir(context: Context): File = File(dir(context), "rules")
-
-    fun rules(context: Context): List<Rule> = runCatching {
-        val d = rulesDir(context)
-        if (!d.isDirectory) return emptyList()
-        d.listFiles { f -> f.isFile && f.name.endsWith(".md") }
-            ?.sortedBy { it.name }
-            ?.map { f ->
-                val text = runCatching { f.readText() }.getOrDefault("")
-                Rule(
-                    id = f.name.removeSuffix(".md"),
-                    chars = text.length,
-                    preview = text.lineSequence().firstOrNull { it.isNotBlank() }?.take(60).orEmpty(),
-                    active = false,
-                )
-            } ?: emptyList()
-    }.getOrDefault(emptyList())
-
-    fun readRule(context: Context, id: String): String = runCatching {
-        File(rulesDir(context), "$id.md").takeIf { it.isFile }?.readText()
-    }.getOrNull().orEmpty()
-
-    fun writeRule(context: Context, id: String, content: String): Boolean = runCatching {
-        if (!safeRuleId(id)) return false
-        val d = rulesDir(context).apply { mkdirs() }
-        atomicWrite(File(d, "$id.md"), content)
-        true
-    }.getOrDefault(false)
 
     // ---------------------------------------------------------------- 状态
 
@@ -221,12 +187,6 @@ internal object PurgeStore {
 
     fun formatTime(ms: Long): String =
         SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date(ms))
-
-    private fun safeRuleId(id: String): Boolean {
-        if (id.isBlank() || id.length > 64) return false
-        if (id.startsWith(".")) return false
-        return id.all { it.isLetterOrDigit() || it in "._-" }
-    }
 
     private fun safeRelative(name: String): Boolean {
         if (name.isEmpty() || name.startsWith("/") || name.contains("\\")) return false
