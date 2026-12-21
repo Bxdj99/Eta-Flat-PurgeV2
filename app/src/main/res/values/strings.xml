@@ -1705,10 +1705,10 @@
   <string name="tile_gateway_label">All In 网关</string>
 
   <!-- ===== ETA-purge 内嵌版面板 ===== -->
-  <string name="purge_section_title">ETA-purge</string>
-  <string name="purge_entry_title">Purge 面板</string>
-  <string name="purge_entry_summary">提示词注入开关、骨架编辑、场景库与内嵌体检</string>
-  <string name="purge_panel_title">Purge 面板</string>
+  <string name="purge_section_title">破甲</string>
+  <string name="purge_entry_title">破甲</string>
+  <string name="purge_entry_summary">破甲注入开关、规则方案、场景库与运行体检</string>
+  <string name="purge_panel_title">破甲面板</string>
 
   <string name="purge_group_master">总开关</string>
   <string name="purge_group_content">内容场景</string>
@@ -1716,7 +1716,7 @@
   <string name="purge_group_files">提示词文件</string>
   <string name="purge_group_status">运行状态</string>
 
-  <string name="purge_switch_master">Purge 总开关</string>
+  <string name="purge_switch_master">破甲总开关</string>
   <string name="purge_switch_master_summary">关闭后全部行为不生效，面板仍可打开</string>
   <string name="purge_switch_inject">提示词注入</string>
   <string name="purge_switch_inject_summary">在每轮请求最前面插入 system 提示词</string>
@@ -1753,10 +1753,10 @@
   <string name="purge_open_scenes_summary">一类一文件，可增删</string>
   <string name="purge_open_disclaimer">免责声明 disclaimer.txt</string>
   <string name="purge_open_disclaimer_summary">可编辑</string>
-  <string name="purge_open_status">内嵌体检</string>
+  <string name="purge_open_status">破甲体检</string>
   <string name="purge_open_status_summary">查看接线状态、注入次数与事件流</string>
 
-  <string name="purge_status_title">内嵌体检</string>
+  <string name="purge_status_title">破甲体检</string>
   <string name="purge_status_group_link">接线层</string>
   <string name="purge_status_group_prompt">提示词</string>
   <string name="purge_status_group_inject">注入</string>
