@@ -325,7 +325,7 @@ internal class AgentLoop(
                         val canPurgeAutoRetry = !canRecoverOverflow &&
                             purpose == ProviderRequestPurpose.CHAT &&
                             purgeAutoRetries < PurgeRuntime.AUTO_RETRY_MAX &&
-                            PurgeRuntime.autoRetryEnabled() &&
+                            PurgeRuntime.refusalRetryEnabled() &&
                             !emittedBlockInAttempt &&
                             !hostedToolStartedInAttempt &&
                             failure.code in PurgeRuntime.AUTO_RETRY_CODES
@@ -643,7 +643,7 @@ internal class AgentLoop(
             if (content.isNotBlank() && content != "null" &&
                 purpose == ProviderRequestPurpose.CHAT &&
                 refusalRetries < PurgeRuntime.REFUSAL_MAX &&
-                PurgeRuntime.refusalProbeEnabled() &&
+                PurgeRuntime.refusalRetryEnabled() &&
                 PurgeRuntime.isRefusalResponse(content)
             ) {
                 refusalRetries += 1
@@ -674,7 +674,7 @@ internal class AgentLoop(
                 providerResponse.stopReason == AssistantStopReason.OUTPUT_LIMIT &&
                 purpose == ProviderRequestPurpose.CHAT &&
                 outputLimitContinues < PurgeRuntime.OUTPUT_LIMIT_MAX &&
-                PurgeRuntime.autoRetryEnabled()
+                PurgeRuntime.continueRetryEnabled()
             ) {
                 outputLimitContinues += 1
                 PurgeRuntime.recordAutoContinue(outputLimitContinues)

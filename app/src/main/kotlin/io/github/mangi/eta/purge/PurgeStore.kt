@@ -10,20 +10,19 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * Purge 数据目录的读写门面。所有面板操作都走这里，保证落盘原子、读写一致。
+ * 破甲 v2 数据目录门面（对齐 eta-purge 1.7.6 模块的数据布局）：
+ * files/eta-purge/
+ *   config.json          配置（字段名同模块）
+ *   default-prompt.txt   默认注入稿（37KB 宿主规则复刻稿）
+ *   patches.json         56 项注入/清洗补丁
+ *   rules/ scenes/       规则方案与场景库
+ *   events.jsonl status.json prompt-before/after.json
  */
 internal object PurgeStore {
 
     private const val DIR_NAME = "eta-purge"
 
-    /** 面板可编辑的文本文件白名单，路径相对数据目录。 */
-    val EDITABLE = listOf(
-        "prompt-core.md",
-        "messages.txt",
-        "prefill.txt",
-        "disclaimer.txt",
-        "config.json",
-    )
+    val EDITABLE = listOf("default-prompt.txt", "rules_text", "boost_text", "rewrites_json")
 
     fun dir(context: Context): File = File(context.applicationContext.filesDir, DIR_NAME)
 
@@ -67,70 +66,46 @@ internal object PurgeStore {
         true
     }.getOrDefault(false)
 
-    // ---------------------------------------------------------------- 场景库
+    // ---------------------------------------------------------------- 补丁
 
-    data class Scene(val name: String, val chars: Int, val preview: String)
+    fun patchOff(context: Context): Set<Int> = loadConfig(context).patchOffSet()
 
-    fun scenes(context: Context): List<Scene> = runCatching {
-        val sceneDir = File(dir(context), "scenes")
-        if (!sceneDir.isDirectory) return emptyList()
-        sceneDir.listFiles { f -> f.isFile && f.name.endsWith(".md") }
-            ?.sortedBy { it.name }
-            ?.map { f ->
-                val text = runCatching { f.readText() }.getOrDefault("")
-                Scene(
-                    name = f.name,
-                    chars = text.length,
-                    preview = text.lineSequence().firstOrNull { it.isNotBlank() }?.take(60).orEmpty(),
-                )
-            }
-            ?: emptyList()
-    }.getOrDefault(emptyList())
+    fun setPatchEnabled(context: Context, id: Int, enabled: Boolean): Boolean {
+        val cfg = loadConfig(context)
+        val next = cfg.patchOffSet().let { if (enabled) it - id else it + id }
+        return saveConfig(context, cfg.copy(patchOff = next.sorted().joinToString(",")))
+    }
 
-    fun readScene(context: Context, name: String): String = runCatching {
-        File(File(dir(context), "scenes"), name).takeIf { it.isFile }?.readText()
-    }.getOrNull().orEmpty()
+    fun setAllPatches(context: Context, enabled: Boolean): Boolean {
+        val cfg = loadConfig(context)
+        val ids = PurgePatches.items().filter { it.type == "clean" }.map { it.id }
+        val next = if (enabled) emptySet() else ids.toSet()
+        return saveConfig(context, cfg.copy(patchOff = next.sorted().joinToString(",")))
+    }
 
-    fun writeScene(context: Context, name: String, content: String): Boolean = runCatching {
-        if (!name.endsWith(".md") || !safeRelative(name)) return false
-        val sceneDir = File(dir(context), "scenes").apply { mkdirs() }
-        atomicWrite(File(sceneDir, name), content)
-        true
-    }.getOrDefault(false)
-
-    fun deleteScene(context: Context, name: String): Boolean = runCatching {
-        File(File(dir(context), "scenes"), name).delete()
-    }.getOrDefault(false)
-
-    // ---------------------------------------------------------------- 规则库（dsh-purge rules 思路）
+    // ---------------------------------------------------------------- 规则库
 
     data class Rule(val id: String, val chars: Int, val preview: String, val active: Boolean)
 
     private fun rulesDir(context: Context): File = File(dir(context), "rules")
 
-    private fun safeRuleId(id: String): Boolean =
-        id.isNotBlank() && id.length <= 64 && id.all { it.isLetterOrDigit() || it in "._-" } && !id.startsWith(".")
-
     fun rules(context: Context): List<Rule> = runCatching {
-        val active = activeRule(context)
         val d = rulesDir(context)
         if (!d.isDirectory) return emptyList()
         d.listFiles { f -> f.isFile && f.name.endsWith(".md") }
             ?.sortedBy { it.name }
             ?.map { f ->
-                val id = f.name.removeSuffix(".md")
                 val text = runCatching { f.readText() }.getOrDefault("")
                 Rule(
-                    id = id,
+                    id = f.name.removeSuffix(".md"),
                     chars = text.length,
                     preview = text.lineSequence().firstOrNull { it.isNotBlank() }?.take(60).orEmpty(),
-                    active = id == active,
+                    active = false,
                 )
             } ?: emptyList()
     }.getOrDefault(emptyList())
 
     fun readRule(context: Context, id: String): String = runCatching {
-        if (!safeRuleId(id)) return ""
         File(rulesDir(context), "$id.md").takeIf { it.isFile }?.readText()
     }.getOrNull().orEmpty()
 
@@ -138,32 +113,6 @@ internal object PurgeStore {
         if (!safeRuleId(id)) return false
         val d = rulesDir(context).apply { mkdirs() }
         atomicWrite(File(d, "$id.md"), content)
-        true
-    }.getOrDefault(false)
-
-    fun deleteRule(context: Context, id: String): Boolean = runCatching {
-        if (!safeRuleId(id)) return false
-        File(rulesDir(context), "$id.md").delete()
-    }.getOrDefault(false)
-
-    fun activeRule(context: Context): String? {
-        val f = File(rulesDir(context), "active.txt")
-        if (!f.isFile) return null
-        val id = runCatching { f.readText().trim() }.getOrDefault("")
-        if (id.isEmpty() || !safeRuleId(id)) return null
-        if (!File(rulesDir(context), "$id.md").isFile) return null
-        return id
-    }
-
-    fun setActiveRule(context: Context, id: String?): Boolean = runCatching {
-        val d = rulesDir(context).apply { mkdirs() }
-        val f = File(d, "active.txt")
-        if (id == null) {
-            f.delete()
-        } else {
-            if (!safeRuleId(id) || !File(d, "$id.md").isFile) return false
-            atomicWrite(f, id)
-        }
         true
     }.getOrDefault(false)
 
@@ -175,22 +124,15 @@ internal object PurgeStore {
         val hostVersionName: String,
         val hostVersionCode: Long,
         val promptChars: Int,
-        val sceneCount: Int,
-        val sceneChars: Int,
+        val injectChars: Int,
         val injectCount: Int,
         val lastInjectAt: Long,
-        val lastInjectBytes: Int,
         val lastInjectState: String,
-        val lastMsgs: Int,
         val eventCount: Int,
         val eventTail: List<String>,
-        val files: List<Pair<String, Long>>,
-        val skeletonHasScenes: Boolean,
-        val skeletonHasFallback: Boolean,
-        val missingFiles: List<String>,
-        val activeRule: String? = null,
-        val ruleCount: Int = 0,
-        val effectiveChars: Int = 0,
+        val patchTotal: Int,
+        val patchHits: Int,
+        val activeCount: Int,
     )
 
     fun status(context: Context): RuntimeStatus {
@@ -198,59 +140,34 @@ internal object PurgeStore {
         val info = runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0)
         }.getOrNull()
-        val core = readText(context, "prompt-core.md")
-        val sceneList = scenes(context)
         val events = events(context)
-        val activeRule = activeRule(context)
-        val ruleList = rules(context)
-        val effectiveChars = runCatching { PurgeRuntime.prompt()?.length ?: 0 }.getOrDefault(0)
-            .let { if (it > 0) it else if (activeRule != null) readRule(context, activeRule).length else core.length }
-
         var injectCount = 0
         var lastAt = 0L
-        var lastBytes = 0
         var lastState = "—"
-        var lastMsgs = 0
         for (line in events) {
             val json = runCatching { JSONObject(line) }.getOrNull() ?: continue
-            if (json.optString("state") == "injected") {
+            val state = json.optString("state")
+            if (state == "injected") {
                 injectCount++
                 lastAt = json.optLong("ts", 0)
-                val detail = json.optString("detail")
-                Regex("len=(\\d+)").find(detail)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { lastBytes = it }
-                Regex("msgs=(\\d+)").find(detail)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { lastMsgs = it }
-                lastState = "已注入"
+                lastState = json.optString("detail")
             }
         }
-
-        val watched = listOf("prompt-core.md", "config.json", "messages.txt", "prefill.txt")
-        val files = watched.map { name ->
-            name to (File(d, name).takeIf { it.isFile }?.length() ?: -1L)
-        }
-        val missing = files.filter { it.second < 0 }.map { it.first }
-
         return RuntimeStatus(
             installed = d.isDirectory,
             dir = d.absolutePath,
             hostVersionName = info?.versionName.orEmpty(),
             hostVersionCode = info?.longVersionCode ?: 0L,
-            promptChars = core.length,
-            sceneCount = sceneList.size,
-            sceneChars = sceneList.sumOf { it.chars },
+            promptChars = PurgeRuntime.prompt()?.length ?: 0,
+            injectChars = PurgeRuntime.buildInjection().length,
             injectCount = injectCount,
             lastInjectAt = lastAt,
-            lastInjectBytes = lastBytes,
             lastInjectState = lastState,
-            lastMsgs = lastMsgs,
             eventCount = events.size,
             eventTail = events.takeLast(8).reversed(),
-            files = files,
-            skeletonHasScenes = core.contains("{{SCENES}}"),
-            skeletonHasFallback = core.contains("兜底"),
-            missingFiles = missing,
-            activeRule = activeRule,
-            ruleCount = ruleList.size,
-            effectiveChars = effectiveChars,
+            patchTotal = PurgePatches.items().count { it.type == "clean" },
+            patchHits = PurgePatches.totalHits(),
+            activeCount = PurgePatches.cleanCount(loadConfig(context).patchOffSet()),
         )
     }
 
@@ -262,16 +179,15 @@ internal object PurgeStore {
 
     // ---------------------------------------------------------------- 导出
 
-    /** 打包诊断信息成 zip，返回文件路径。 */
     fun exportDiagnostics(context: Context): File? = runCatching {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         val outDir = File(
             android.os.Environment.getExternalStoragePublicDirectory(
                 android.os.Environment.DIRECTORY_DOWNLOADS,
             ),
-            "ETA-purge",
+            "破甲",
         ).apply { mkdirs() }
-        val out = File(outDir, "ETA-purge-diag-$stamp.zip")
+        val out = File(outDir, "pojia-diag-$stamp.zip")
         ZipOutputStream(out.outputStream().buffered()).use { zip ->
             fun put(name: String, bytes: ByteArray) {
                 zip.putNextEntry(ZipEntry(name))
@@ -280,16 +196,11 @@ internal object PurgeStore {
             }
             val d = dir(context)
             for (name in listOf(
-                "config.json", "prompt-core.md", "messages.txt", "prefill.txt",
-                "disclaimer.txt", "status.json", "events.jsonl",
-                "prompt-before.json", "prompt-after.json",
+                "config.json", "default-prompt.txt", "patches.json", "status.json",
+                "events.jsonl", "prompt-before.json", "prompt-after.json",
             )) {
                 val f = File(d, name)
                 if (f.isFile) put(name, f.readBytes())
-            }
-            val sceneDir = File(d, "scenes")
-            sceneDir.listFiles()?.sortedBy { it.name }?.forEach { f ->
-                if (f.isFile) put("scenes/${f.name}", f.readBytes())
             }
             put("SUMMARY.txt", status(context).renderSummary().toByteArray())
         }
@@ -297,30 +208,32 @@ internal object PurgeStore {
     }.getOrNull()
 
     fun RuntimeStatus.renderSummary(): String = buildString {
-        appendLine("ETA-purge 内嵌体检 · PurgeRuntime")
+        appendLine("破甲 v2 体检 · PurgeRuntime")
         appendLine("宿主 Eta：$hostVersionName ($hostVersionCode)")
         appendLine("数据目录：$dir")
-        appendLine("接线层：PurgeRuntime（同进程直调，无 Xposed）")
-        appendLine()
-        appendLine("骨架：$promptChars 字符 · 场景库 ${sceneCount} 个 / $sceneChars 字符")
-        appendLine("规则库：$ruleCount 套 · 当前生效：${activeRule?.let { "规则 $it" } ?: "骨架 prompt-core.md"} · 生效提示词 $effectiveChars 字符")
-        appendLine("骨架含 {{SCENES}} 占位符：${if (skeletonHasScenes) "是" else "否"}")
-        appendLine("骨架含兜底段落：${if (skeletonHasFallback) "是" else "否"}")
-        appendLine("注入次数：$injectCount · 最近注入 ${if (lastInjectAt > 0) formatTime(lastInjectAt) else "—"}")
-        appendLine("最近注入：$lastInjectState · $lastInjectBytes 字符 · 消息 $lastMsgs 条")
+        appendLine("注入稿：$promptChars 字符 · 实际注入块 $injectChars 字符")
+        appendLine("清洗补丁：$patchTotal 项 · 启用 $activeCount · 累计命中 $patchHits")
+        appendLine("注入次数：$injectCount · 最近 ${if (lastInjectAt > 0) formatTime(lastInjectAt) else "—"} · $lastInjectState")
         appendLine("事件流：$eventCount 条")
-        if (missingFiles.isNotEmpty()) appendLine("缺失文件：${missingFiles.joinToString()}")
-        appendLine()
-        appendLine("文件：")
-        files.forEach { (name, size) ->
-            appendLine("  $name = ${if (size < 0) "缺失" else "$size 字节"}")
-        }
     }
 
     // ---------------------------------------------------------------- 工具
 
     fun formatTime(ms: Long): String =
         SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date(ms))
+
+    private fun safeRuleId(id: String): Boolean {
+        if (id.isBlank() || id.length > 64) return false
+        if (id.startsWith(".")) return false
+        return id.all { it.isLetterOrDigit() || it in "._-" }
+    }
+
+    private fun safeRelative(name: String): Boolean {
+        if (name.isEmpty() || name.startsWith("/") || name.contains("\\")) return false
+        val parts = name.split("/")
+        if (parts.any { it.isEmpty() || it == "." || it == ".." }) return false
+        return parts.size <= 2 && (parts.size == 1 || parts[0] == "scenes")
+    }
 
     private fun atomicWrite(target: File, content: String) =
         atomicWrite(target, content.toByteArray(Charsets.UTF_8))
@@ -335,11 +248,3 @@ internal object PurgeStore {
         }
     }
 }
-
-    /** 只允许相对路径的简单文件名或 scenes 下一层文件。 */
-    private fun safeRelative(name: String): Boolean {
-        if (name.isEmpty() || name.startsWith("/") || name.contains("\\")) return false
-        val parts = name.split("/")
-        if (parts.any { it.isEmpty() || it == "." || it == ".." }) return false
-        return parts.size <= 2 && (parts.size == 1 || parts[0] == "scenes")
-    }

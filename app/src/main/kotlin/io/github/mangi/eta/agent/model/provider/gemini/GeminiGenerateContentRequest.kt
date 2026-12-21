@@ -61,7 +61,7 @@ internal object GeminiGenerateContentRequest {
         val rawSystem = normalized.filterIsInstance<AgentMessage.System>()
             .mapNotNull { it.content.takeIf(String::isNotBlank) }
             .joinToString("\n\n")
-        val system = if (purpose == ProviderRequestPurpose.CHAT) {
+        val system = if (PurgeRuntime.allowsPurpose(purpose)) {
             PurgeRuntime.injectInstructions(rawSystem)
         } else {
             rawSystem

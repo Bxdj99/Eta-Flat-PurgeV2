@@ -10,9 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.mangi.eta.R
+import io.github.mangi.eta.purge.PurgeConfig
 import io.github.mangi.eta.purge.PurgeRuntime
 import io.github.mangi.eta.purge.PurgeStore
 import io.github.mangi.eta.ui.components.ScaffoldPage
@@ -21,41 +20,74 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
-/** 提示词文本编辑器。 */
+/** 文本字段/文件编辑器：支持 config 里的文本字段与 default-prompt.txt 文件。 */
 @Composable
 internal fun PurgeEditorScreen(
     fileName: String,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    var text by remember { mutableStateOf(PurgeStore.readText(context, fileName)) }
+    val isField = fileName in setOf("prompt_text", "rules_text", "boost_text", "rewrites_json")
+    fun read(): String {
+        if (!isField) return PurgeStore.readText(context, fileName)
+        val cfg = PurgeStore.loadConfig(context)
+        return when (fileName) {
+            "prompt_text" -> cfg.promptText
+            "rules_text" -> cfg.rulesText
+            "boost_text" -> cfg.boostText
+            else -> cfg.rewritesJson
+        }
+    }
+    fun write(text: String): Boolean {
+        if (!isField) return PurgeStore.writeText(context, fileName, text)
+        val cfg = PurgeStore.loadConfig(context)
+        val next = when (fileName) {
+            "prompt_text" -> cfg.copy(promptText = text)
+            "rules_text" -> cfg.copy(rulesText = text)
+            "boost_text" -> cfg.copy(boostText = text)
+            else -> cfg.copy(rewritesJson = text)
+        }
+        return PurgeStore.saveConfig(context, next)
+    }
+    val title = when (fileName) {
+        "prompt_text" -> "默认提示词"
+        "rules_text" -> "规则段"
+        "boost_text" -> "强化文本"
+        "rewrites_json" -> "自定义替换规则"
+        else -> fileName
+    }
+    var text by remember { mutableStateOf(read()) }
     var original by remember { mutableStateOf(text) }
     var message by remember { mutableStateOf<String?>(null) }
 
     ScaffoldPage(
-        title = fileName,
+        title = title,
         onBack = onBack,
     ) {
         item(key = "purge_editor_info") {
-            SmallTitle(text = stringResource(R.string.purge_editor_group_info))
+            SmallTitle(text = "状态")
             Card {
+                BasicComponent(title = "字符数", summary = "${text.length}")
                 BasicComponent(
-                    title = stringResource(R.string.purge_editor_chars),
-                    summary = "${text.length} 字符",
+                    title = "修改状态",
+                    summary = if (text == original) "未修改" else "已修改，未保存",
                 )
-                BasicComponent(
-                    title = stringResource(R.string.purge_editor_dirty),
-                    summary = if (text == original) {
-                        stringResource(R.string.purge_editor_no_change)
-                    } else {
-                        stringResource(R.string.purge_editor_changed)
-                    },
-                )
+                if (isField) {
+                    BasicComponent(
+                        title = "说明",
+                        summary = when (fileName) {
+                            "prompt_text" -> "留空 = 使用内置 default-prompt.txt"
+                            "rules_text" -> "写进 <purge_rules> 段，每行一条个人规则"
+                            "boost_text" -> "追加在注入块末尾"
+                            else -> "JSON 数组，每项 {from,to,regex}"
+                        },
+                    )
+                }
             }
         }
 
         item(key = "purge_editor_content") {
-            SmallTitle(text = stringResource(R.string.purge_editor_group_content))
+            SmallTitle(text = "内容")
             Card {
                 BasicTextField(
                     value = text,
@@ -68,13 +100,13 @@ internal fun PurgeEditorScreen(
         }
 
         item(key = "purge_editor_actions") {
-            SmallTitle(text = stringResource(R.string.purge_editor_group_actions))
+            SmallTitle(text = "操作")
             Card {
                 ArrowPreference(
-                    title = stringResource(R.string.purge_editor_save),
-                    summary = stringResource(R.string.purge_editor_save_summary),
+                    title = "保存",
+                    summary = "保存后下一轮请求生效",
                     onClick = {
-                        message = if (PurgeStore.writeText(context, fileName, text)) {
+                        message = if (write(text)) {
                             PurgeRuntime.invalidate()
                             original = text
                             "已保存"
@@ -84,23 +116,28 @@ internal fun PurgeEditorScreen(
                     },
                 )
                 ArrowPreference(
-                    title = stringResource(R.string.purge_editor_reset),
-                    summary = stringResource(R.string.purge_editor_reset_summary),
+                    title = "恢复内置版本",
+                    summary = if (isField) "清空该字段（回到默认）" else "用 assets 里的文件覆盖",
                     onClick = {
-                        message = if (PurgeStore.resetToAsset(context, fileName)) {
+                        message = if (isField) {
+                            if (write("")) {
+                                text = ""
+                                original = ""
+                                PurgeRuntime.invalidate()
+                                "已恢复默认"
+                            } else "恢复失败"
+                        } else if (PurgeStore.resetToAsset(context, fileName)) {
                             text = PurgeStore.readText(context, fileName)
                             original = text
                             PurgeRuntime.invalidate()
                             "已恢复内置版本"
-                        } else {
-                            "恢复失败"
-                        }
+                        } else "恢复失败"
                     },
                 )
                 ArrowPreference(
-                    title = stringResource(R.string.purge_editor_reload),
+                    title = "重新读取",
                     onClick = {
-                        text = PurgeStore.readText(context, fileName)
+                        text = read()
                         original = text
                         message = null
                     },

@@ -50,7 +50,7 @@ internal object OpenAiRequestMessages {
             }
         }
         // ETA-purge 内嵌版：提示词前置注入（仅 CHAT；标题/压缩等辅助请求不注入，异常静默回退原数组）
-        return if (purpose == ProviderRequestPurpose.CHAT) {
+        return if (PurgeRuntime.allowsPurpose(purpose)) {
             PurgeRuntime.injectChatCompletions(built)
         } else {
             built
@@ -62,7 +62,7 @@ internal object OpenAiRequestMessages {
         purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
     ): String {
         val existing = collectInstructions(source)
-        return if (purpose == ProviderRequestPurpose.CHAT) {
+        return if (PurgeRuntime.allowsPurpose(purpose)) {
             PurgeRuntime.injectInstructions(existing)
         } else {
             existing

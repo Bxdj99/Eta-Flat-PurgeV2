@@ -134,7 +134,7 @@ internal object AnthropicMessagesRequest {
             .put("messages", anthropicMessages)
             .also { request ->
                 val rawSystem = systemParts.joinToString("\n\n").trim()
-                val system = if (purpose == ProviderRequestPurpose.CHAT) {
+                val system = if (PurgeRuntime.allowsPurpose(purpose)) {
                     PurgeRuntime.injectInstructions(rawSystem)
                 } else {
                     rawSystem

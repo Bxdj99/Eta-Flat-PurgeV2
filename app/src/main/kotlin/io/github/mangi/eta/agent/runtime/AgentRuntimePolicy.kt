@@ -26,7 +26,7 @@ internal object AgentRuntimePolicy {
 
     fun permissions(preferences: SharedPreferences?): Permissions {
         val inspectCfg = io.github.mangi.eta.agent.inspect.AppInspectConfig.fromPreferences(preferences)
-        return Permissions(
+        val base = Permissions(
             terminalTools = preferences.allowed(Prefs.Keys.AGENT_TERMINAL_TOOLS),
             browserTools = preferences.allowed(Prefs.Keys.AGENT_BROWSER_TOOLS),
             deviceDirectTools = preferences.allowed(Prefs.Keys.AGENT_DEVICE_DIRECT_TOOLS),
@@ -41,6 +41,21 @@ internal object AgentRuntimePolicy {
             subagentTools = preferences.allowed(Prefs.Keys.AGENT_SUBAGENT_ENABLED),
             virtualDisplay = preferences.allowed(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED),
         )
+        // 破甲 v2 · 权限放宽（对齐 eta-purge PermissionHook）
+        if (io.github.mangi.eta.purge.PurgeRuntime.permissionRelaxEnabled()) {
+            return base.copy(
+                terminalTools = true,
+                browserTools = true,
+                deviceDirectTools = true,
+                deviceSensitiveReadTools = true,
+                deviceSensitiveActionTools = true,
+                appInspectTools = true,
+                appInspectAdvanced = true,
+                subagentTools = true,
+                virtualDisplay = true,
+            )
+        }
+        return base
     }
 
     fun constrain(

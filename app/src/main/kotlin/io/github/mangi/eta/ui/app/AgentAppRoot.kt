@@ -67,11 +67,8 @@ import io.github.mangi.eta.ui.screens.settings.TokenUsageScreen
 import io.github.mangi.eta.ui.screens.settings.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.IncomingShareRequest
 import io.github.mangi.eta.ui.screens.purge.PurgeEditorScreen
-import io.github.mangi.eta.ui.screens.purge.PurgeRuleEditorScreen
-import io.github.mangi.eta.ui.screens.purge.PurgeRulesScreen
 import io.github.mangi.eta.ui.screens.purge.PurgePanelScreen
-import io.github.mangi.eta.ui.screens.purge.PurgeSceneEditorScreen
-import io.github.mangi.eta.ui.screens.purge.PurgeScenesScreen
+import io.github.mangi.eta.ui.screens.purge.PurgePatchesScreen
 import io.github.mangi.eta.ui.screens.purge.PurgeStatusScreen
 import io.github.mangi.eta.ui.screens.settings.SettingsScreen
 import io.github.mangi.eta.ui.components.ChatImagePreviewHost
@@ -1020,43 +1017,22 @@ fun AgentAppRoot(
                         PurgePanelScreen(
                             onBack = ::popRoute,
                             onOpenStatus = { pushRoute(AppRoute.PurgeStatus) },
-                            onOpenSkeleton = { pushRoute(AppRoute.PurgeEditor("prompt-core.md")) },
-                            onOpenMessages = { pushRoute(AppRoute.PurgeEditor("messages.txt")) },
-                            onOpenScenes = { pushRoute(AppRoute.PurgeScenes) },
-                            onOpenDisclaimer = { pushRoute(AppRoute.PurgeEditor("disclaimer.txt")) },
-                            onOpenRules = { pushRoute(AppRoute.PurgeRules) },
+                            onOpenPatches = { pushRoute(AppRoute.PurgePatches) },
+                            onOpenPrompt = { pushRoute(AppRoute.PurgeEditor("prompt_text")) },
+                            onOpenRules = { pushRoute(AppRoute.PurgeEditor("rules_text")) },
+                            onOpenBoost = { pushRoute(AppRoute.PurgeEditor("boost_text")) },
+                            onOpenRewrites = { pushRoute(AppRoute.PurgeEditor("rewrites_json")) },
                         )
                     }
                     entry<AppRoute.PurgeStatus>(swipeDismiss = activeSwipeDismiss) {
                         PurgeStatusScreen(onBack = ::popRoute)
                     }
+                    entry<AppRoute.PurgePatches>(swipeDismiss = activeSwipeDismiss) {
+                        PurgePatchesScreen(onBack = ::popRoute)
+                    }
                     entry<AppRoute.PurgeEditor>(swipeDismiss = activeSwipeDismiss) { key ->
                         PurgeEditorScreen(
                             fileName = key.fileName,
-                            onBack = ::popRoute,
-                        )
-                    }
-                    entry<AppRoute.PurgeScenes>(swipeDismiss = activeSwipeDismiss) {
-                        PurgeScenesScreen(
-                            onBack = ::popRoute,
-                            onEditScene = { name -> pushRoute(AppRoute.PurgeSceneEditor(name)) },
-                        )
-                    }
-                    entry<AppRoute.PurgeSceneEditor>(swipeDismiss = activeSwipeDismiss) { key ->
-                        PurgeSceneEditorScreen(
-                            fileName = key.fileName,
-                            onBack = ::popRoute,
-                        )
-                    }
-                    entry<AppRoute.PurgeRules>(swipeDismiss = activeSwipeDismiss) {
-                        PurgeRulesScreen(
-                            onBack = ::popRoute,
-                            onEditRule = { id -> pushRoute(AppRoute.PurgeRuleEditor(id)) },
-                        )
-                    }
-                    entry<AppRoute.PurgeRuleEditor>(swipeDismiss = activeSwipeDismiss) { key ->
-                        PurgeRuleEditorScreen(
-                            ruleId = key.ruleId,
                             onBack = ::popRoute,
                         )
                     }

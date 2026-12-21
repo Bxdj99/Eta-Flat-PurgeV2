@@ -717,11 +717,8 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.SystemEnhance -> stringResource(R.string.route_system_enhancements)
     is AppRoute.PurgePanel -> stringResource(R.string.purge_panel_title)
     is AppRoute.PurgeStatus -> stringResource(R.string.purge_status_title)
-    is AppRoute.PurgeScenes -> stringResource(R.string.purge_scenes_title)
-    is AppRoute.PurgeRules -> "规则库"
-    is AppRoute.PurgeRuleEditor -> "规则编辑"
+    is AppRoute.PurgePatches -> "清洗补丁"
     is AppRoute.PurgeEditor -> "破甲编辑"
-    is AppRoute.PurgeSceneEditor -> "破甲编辑"
     is AppRoute.Settings -> stringResource(R.string.route_settings)
     is AppRoute.SpeechSettings -> stringResource(R.string.speech_settings_title)
     is AppRoute.SpeechRecognition -> stringResource(R.string.speech_recognition_title)

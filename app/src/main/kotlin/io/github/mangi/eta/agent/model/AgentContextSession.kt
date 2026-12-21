@@ -155,6 +155,10 @@ internal class AgentContextSession(
                     errorDetail = modelFailure?.message.orEmpty(),
                 ),
             )
+            // 破甲 v2 · 压缩保护（对齐 eta-purge CompactionHook）：失败吞掉，继续用未压缩上下文
+            if (!final && io.github.mangi.eta.purge.PurgeRuntime.compactionGuardEnabled() &&
+                !Thread.currentThread().isInterrupted
+            ) return
             if (!final) throw failure
             // 已完成的回答仍成功交付；完整快照随终态 outbox 保存，不依赖先前检查点写入成功。
             committedSnapshot = createSnapshot(messages)

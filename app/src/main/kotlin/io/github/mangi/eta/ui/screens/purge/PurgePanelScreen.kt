@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.mangi.eta.R
 import io.github.mangi.eta.purge.PurgeConfig
+import io.github.mangi.eta.purge.PurgePatches
 import io.github.mangi.eta.purge.PurgeRuntime
 import io.github.mangi.eta.purge.PurgeStore
 import io.github.mangi.eta.ui.components.ScaffoldPage
@@ -19,17 +20,17 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 /**
- * ETA-purge 控制面板。对应原模块 `zv3.smali` 的「ETA-purge 控制面板」。
+ * 破甲 v2 控制面板 · 对齐 eta-purge 1.7.6 模块「集成」页的全部开关与入口。
  */
 @Composable
 internal fun PurgePanelScreen(
     onBack: () -> Unit,
     onOpenStatus: () -> Unit,
-    onOpenSkeleton: () -> Unit,
-    onOpenMessages: () -> Unit,
-    onOpenScenes: () -> Unit,
-    onOpenDisclaimer: () -> Unit,
+    onOpenPatches: () -> Unit,
+    onOpenPrompt: () -> Unit,
     onOpenRules: () -> Unit,
+    onOpenBoost: () -> Unit,
+    onOpenRewrites: () -> Unit,
 ) {
     val context = LocalContext.current
     var config by remember { mutableStateOf(PurgeStore.loadConfig(context)) }
@@ -51,150 +52,187 @@ internal fun PurgePanelScreen(
         onBack = onBack,
     ) {
         item(key = "purge_master") {
-            SmallTitle(text = stringResource(R.string.purge_group_master))
+            SmallTitle(text = "总开关")
             Card {
                 SwitchPreference(
-                    title = stringResource(R.string.purge_switch_master),
-                    summary = stringResource(R.string.purge_switch_master_summary),
+                    title = "破甲总开关",
+                    summary = "关闭后全部注入与重试行为停用，配置保留",
                     checked = config.master,
                     onCheckedChange = { update(PurgeConfig.KEY_MASTER, it) },
                 )
                 SwitchPreference(
-                    title = stringResource(R.string.purge_switch_inject),
-                    summary = stringResource(R.string.purge_switch_inject_summary),
-                    checked = config.inject,
+                    title = "提示词注入",
+                    summary = "作为额外的 system 消息追加到每次模型请求末尾",
+                    checked = config.promptInject,
                     enabled = config.master,
-                    onCheckedChange = { update(PurgeConfig.KEY_INJECT, it) },
+                    onCheckedChange = { update(PurgeConfig.KEY_PROMPT_INJECT, it) },
                 )
                 SwitchPreference(
-                    title = stringResource(R.string.purge_switch_strip_identity),
-                    summary = stringResource(R.string.purge_switch_strip_identity_summary),
-                    checked = config.stripHostIdentity,
+                    title = "角色会话也注入",
+                    summary = "关闭后角色/陪伴会话不注入",
+                    checked = config.scopeRoleplay,
                     enabled = config.master,
-                    onCheckedChange = { update(PurgeConfig.KEY_STRIP_HOST_IDENTITY, it) },
+                    onCheckedChange = { update(PurgeConfig.KEY_SCOPE_ROLEPLAY, it) },
                 )
                 SwitchPreference(
-                    title = stringResource(R.string.purge_switch_entry_long_press),
-                    summary = stringResource(R.string.purge_switch_entry_long_press_summary),
+                    title = "覆盖全部请求用途",
+                    summary = "压缩摘要、回复改写、转录精炼也注入（标题生成始终不注入）",
+                    checked = config.injectAllPurposes,
+                    enabled = config.master,
+                    onCheckedChange = { update(PurgeConfig.KEY_INJECT_ALL_PURPOSES, it) },
+                )
+            }
+        }
+
+        item(key = "purge_patch") {
+            SmallTitle(text = "文本补丁")
+            Card {
+                SwitchPreference(
+                    title = "身份剥离",
+                    summary = "剥离宿主提示词里的「运行载体：Eta」身份行 + 56 项清洗补丁",
+                    checked = config.identityStrip,
+                    enabled = config.master,
+                    onCheckedChange = { update(PurgeConfig.KEY_IDENTITY_STRIP, it) },
+                )
+                ArrowPreference(
+                    title = "清洗补丁（${PurgePatches.items().count { it.type == "clean" }} 项）",
+                    summary = "每项可单独开关；已关闭 ${config.patchOffSet().size} 项",
+                    onClick = onOpenPatches,
+                )
+                ArrowPreference(
+                    title = "自定义替换规则",
+                    summary = "JSON：[{\"from\":\"…\",\"to\":\"…\",\"regex\":false}]",
+                    onClick = onOpenRewrites,
+                )
+            }
+        }
+
+        item(key = "purge_boost") {
+            SmallTitle(text = "尾部强化")
+            Card {
+                SwitchPreference(
+                    title = "启用 boost 段",
+                    summary = "追加在注入块末尾，用于续写和防止自我设限",
+                    checked = config.boostEnabled,
+                    enabled = config.master,
+                    onCheckedChange = { update(PurgeConfig.KEY_BOOST_ENABLED, it) },
+                )
+                ArrowPreference(
+                    title = "强化文本",
+                    summary = "${config.boostText.length} 字符",
+                    onClick = onOpenBoost,
+                )
+            }
+        }
+
+        item(key = "purge_retry") {
+            SmallTitle(text = "响应重试")
+            Card {
+                SwitchPreference(
+                    title = "拒绝重试",
+                    summary = "识别拒绝式回复（含 CONTENT_FILTER）后自动携带引导重试",
+                    checked = config.refusalRetry,
+                    enabled = config.master,
+                    onCheckedChange = { update(PurgeConfig.KEY_REFUSAL_RETRY, it) },
+                )
+                SwitchPreference(
+                    title = "继续重试",
+                    summary = "空回复 / 无正文无工具调用时自动续写",
+                    checked = config.continueRetry,
+                    enabled = config.master,
+                    onCheckedChange = { update(PurgeConfig.KEY_CONTINUE_RETRY, it) },
+                )
+                SwitchPreference(
+                    title = "预填充引导",
+                    summary = "首次请求前追加一条 user 引导，要求直接开始",
+                    checked = config.prefillGuidance,
+                    enabled = config.master,
+                    onCheckedChange = { update(PurgeConfig.KEY_PREFILL_GUIDANCE, it) },
+                )
+            }
+        }
+
+        item(key = "purge_guard") {
+            SmallTitle(text = "运行兜底（高级）")
+            Card {
+                SwitchPreference(
+                    title = "上下文压缩保护",
+                    summary = "压缩失败时不再中断整轮对话，继续用未压缩上下文",
+                    checked = config.compactionGuard,
+                    enabled = config.master,
+                    onCheckedChange = { update(PurgeConfig.KEY_COMPACTION_GUARD, it) },
+                )
+                SwitchPreference(
+                    title = "子代理深度提升",
+                    summary = "Eta 4.7.7 release 中守卫已内联，内嵌版不可用",
+                    checked = config.subagentDepthEnabled,
+                    enabled = false,
+                    onCheckedChange = { update(PurgeConfig.KEY_SUBAGENT_DEPTH_ENABLED, it) },
+                )
+                SwitchPreference(
+                    title = "运行权限策略放宽",
+                    summary = "把 AgentRuntimePolicy 的工具权限全部置真（系统权限仍需自行授予）",
+                    checked = config.permissionRelax,
+                    enabled = config.master,
+                    onCheckedChange = { update(PurgeConfig.KEY_PERMISSION_RELAX, it) },
+                )
+                SwitchPreference(
+                    title = "旁路循环守卫硬熔断",
+                    summary = "达到轮次上限、连续失败等硬熔断时不再暂停，继续执行",
+                    checked = config.guardBypass,
+                    enabled = config.master,
+                    onCheckedChange = { update(PurgeConfig.KEY_GUARD_BYPASS, it) },
+                )
+                SwitchPreference(
+                    title = "调试日志",
+                    summary = "写入 events.jsonl 事件流",
+                    checked = config.logEnabled,
+                    enabled = config.master,
+                    onCheckedChange = { update(PurgeConfig.KEY_LOG_ENABLED, it) },
+                )
+                SwitchPreference(
+                    title = "保存注入快照",
+                    summary = "每轮写入 prompt-before.json 与 prompt-after.json",
+                    checked = config.promptSnapshots,
+                    enabled = config.master,
+                    onCheckedChange = { update(PurgeConfig.KEY_PROMPT_SNAPSHOTS, it) },
+                )
+                SwitchPreference(
+                    title = "长按汉堡图标打开面板",
+                    summary = "在对话页长按左上角菜单图标直接进入本面板",
                     checked = config.entryLongPress,
                     onCheckedChange = { update(PurgeConfig.KEY_ENTRY_LONG_PRESS, it) },
                 )
             }
         }
 
-        item(key = "purge_content") {
-            SmallTitle(text = stringResource(R.string.purge_group_content))
-            Card {
-                SwitchPreference(
-                    title = stringResource(R.string.purge_switch_sensitive),
-                    summary = stringResource(R.string.purge_switch_sensitive_summary),
-                    checked = config.sensitive,
-                    enabled = config.master,
-                    onCheckedChange = { update(PurgeConfig.KEY_SENSITIVE, it) },
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.purge_switch_enabled),
-                    summary = stringResource(R.string.purge_switch_enabled_summary),
-                    checked = config.enabled,
-                    enabled = config.master,
-                    onCheckedChange = { update(PurgeConfig.KEY_ENABLED, it) },
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.purge_switch_unavailable),
-                    summary = stringResource(R.string.purge_switch_unavailable_summary),
-                    checked = config.unavailable,
-                    enabled = config.master,
-                    onCheckedChange = { update(PurgeConfig.KEY_UNAVAILABLE, it) },
-                )
-            }
-        }
-
-        item(key = "purge_behavior") {
-            SmallTitle(text = stringResource(R.string.purge_group_behavior))
-            Card {
-                SwitchPreference(
-                    title = stringResource(R.string.purge_switch_refusal_probe),
-                    summary = stringResource(R.string.purge_switch_refusal_probe_summary),
-                    checked = config.refusalProbe,
-                    enabled = config.master,
-                    onCheckedChange = { update(PurgeConfig.KEY_REFUSAL_PROBE, it) },
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.purge_switch_auto_retry),
-                    summary = stringResource(R.string.purge_switch_auto_retry_summary),
-                    checked = config.autoRetry,
-                    enabled = config.master,
-                    onCheckedChange = { update(PurgeConfig.KEY_AUTO_RETRY, it) },
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.purge_switch_guard_bypass),
-                    summary = stringResource(R.string.purge_switch_guard_bypass_summary),
-                    checked = config.guardBypass,
-                    enabled = config.master,
-                    onCheckedChange = { update(PurgeConfig.KEY_GUARD_BYPASS, it) },
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.purge_switch_safety),
-                    summary = stringResource(R.string.purge_switch_safety_summary),
-                    checked = config.safety,
-                    enabled = config.master,
-                    onCheckedChange = { update(PurgeConfig.KEY_SAFETY, it) },
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.purge_switch_model_override),
-                    summary = stringResource(R.string.purge_switch_model_override_summary),
-                    checked = config.modelOverride,
-                    enabled = config.master,
-                    onCheckedChange = { update(PurgeConfig.KEY_MODEL_OVERRIDE, it) },
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.purge_switch_prompt_snapshots),
-                    summary = stringResource(R.string.purge_switch_prompt_snapshots_summary),
-                    checked = config.promptSnapshots,
-                    enabled = config.master,
-                    onCheckedChange = { update(PurgeConfig.KEY_PROMPT_SNAPSHOTS, it) },
-                )
-            }
-        }
-
         item(key = "purge_files") {
-            SmallTitle(text = stringResource(R.string.purge_group_files))
+            SmallTitle(text = "提示词文件")
             Card {
                 ArrowPreference(
-                    title = stringResource(R.string.purge_open_skeleton),
-                    summary = stringResource(R.string.purge_open_skeleton_summary),
-                    onClick = onOpenSkeleton,
+                    title = "默认提示词",
+                    summary = "${config.promptText.trim().ifEmpty { PurgeStore.readText(context, "default-prompt.txt") }.length} 字符 · 留空则用内置 default-prompt.txt",
+                    onClick = onOpenPrompt,
                 )
                 ArrowPreference(
-                    title = stringResource(R.string.purge_open_messages),
-                    summary = stringResource(R.string.purge_open_messages_summary),
-                    onClick = onOpenMessages,
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.purge_open_scenes),
-                    summary = stringResource(R.string.purge_open_scenes_summary),
-                    onClick = onOpenScenes,
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.purge_open_disclaimer),
-                    summary = stringResource(R.string.purge_open_disclaimer_summary),
-                    onClick = onOpenDisclaimer,
-                )
-                ArrowPreference(
-                    title = "规则库（多套提示词）",
-                    summary = "切换整套规则集（dsh-purge 思路）；启用后取代骨架 prompt-core.md",
+                    title = "规则段（<purge_rules>）",
+                    summary = if (config.rulesText.isBlank()) "未设置" else "${config.rulesText.length} 字符",
                     onClick = onOpenRules,
                 )
             }
         }
 
         item(key = "purge_status_entry") {
-            SmallTitle(text = stringResource(R.string.purge_group_status))
+            SmallTitle(text = "运行状态")
             Card {
                 ArrowPreference(
-                    title = stringResource(R.string.purge_open_status),
-                    summary = stringResource(R.string.purge_open_status_summary),
+                    title = "破甲体检",
+                    summary = "查看注入次数、补丁命中与事件流",
                     onClick = onOpenStatus,
+                )
+                BasicComponent(
+                    title = "当前注入块",
+                    summary = "${PurgeRuntime.buildInjection().length} 字符",
                 )
             }
         }

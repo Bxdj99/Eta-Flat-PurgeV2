@@ -31,3 +31,5 @@ scenes/25.md
 rules/dsh-1.1.71.md
 rules/dsh-lite.md
 rules/core-v2.md
+patches.json
+default-prompt.txt
