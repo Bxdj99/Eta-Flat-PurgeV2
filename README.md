@@ -1,191 +1,246 @@
-# Eta Flat
+# Eta Flat 增强版
 
+分支 `main`，当前版本 **4.7.9**（versionCode 2026122107），包名 `io.github.mangi.eta.coexist`（共存版）。
 
-> [!WARNING]
-> **主仓库**：<https://github.com/Bxdj99/Eta-Flat-PurgeV2>（默认分支 `main`）。
-> 使用与同步说明见 `docs/PURGE-V2.md`；旧仓库 Eta-Flat-Allin-Purge 已废弃。
-
-> [!TIP]
-> **只想编译出包？直接看 [BUILD.md](BUILD.md)** —— 环境要求（JDK 25 / SDK 37）、三条命令、签名与常见报错都在里面。
-> `main` 是**成品分支**，已包含全部内置改动，拉下来即可编译。
-
-> [!IMPORTANT]
-> **衍生项目与开源协议声明（GNU GPL v3.0）**
->
-> 本仓库 **Eta Flat** 是基于原作者 [@Mangi-11](https://github.com/Mangi-11) 的开源项目 **[Mangi-11/Eta](https://github.com/Mangi-11/Eta)** 开发的**第三方非官方衍生修改版**（最近修改日期：2026-12），保留原作者全部版权声明并继续依据 **GNU General Public License v3.0（[LICENSE](LICENSE)）** 公开发布完整修改后源码与构建脚本。
->
-> - **责任与反馈边界**：本衍生分支的所有 UI 调整、新增功能与打包变体均由本仓库独立维护，与上游作者无关。**使用 Eta Flat 遇到的问题请通过应用内「设置 → 问题反馈」（兔小巢 / [本仓库 Issues](https://github.com/ZhengNan-dev/eta-flat/issues)）提交，切勿向上游 `Mangi-11/Eta` 提交 Issue。**
-
-### 下载与更新规则
-
-> **重要说明：本仓库仅托管源码、构建脚本与版本清单（[update.json](update.json) / [CHANGELOG.md](CHANGELOG.md)），不再上传或分发编译好的 APK 至 GitHub Releases。**
-
-- **安装包下载（双网盘分发）**：
-  - 夸克网盘：<https://pan.quark.cn/s/402523643d68>
-  - 百度网盘：<https://pan.baidu.com/s/1zrte_j3EfO3IE7GxD2kMuQ?pwd=af50>（提取码：`af50`）
-- **应用内检查更新**：App 内置更新器优先通过国内无缓存实时镜像（`gh-proxy.com` / `ghfast.top` / `ghproxy.net`）读取仓内 [update.json](update.json)，比对 `versionCode` 与版本号后直接展示更新日志与双网盘跳转入口。
-
-### 相对上游原版的主要修改
-
-- **极简扁平界面（FlatMinimal）**：重构对话主界面、胶囊式可扩展输入栏、Grok 风格极简侧边栏停靠栏与可搜索扁平设置页；扁平模式下跳过全屏毛玻璃离屏采样，专注轻量化与流畅帧率。
-- **自定义聊天背景与消息质感**：支持纯色、渐变预设及自定义壁纸，支持背景模糊度与消息卡片透明度调节。
-- **原生富格式 Markdown 与实时任务清单**：增强折线/柱状/环形图表、离线 Mermaid 预览、交互表单、可编辑文档块、图集网格（含 `image_search` 搜图、`eta-gallery` 叠卡浏览与 `eta-ui` 直跳）以及底部可折叠实时任务进度条。
-- **交互与插件生态（v4.1.0 – v4.2.0）**：支持聊天正文长按划选「引用追问」、统一消息操作面板、消息时间显示（Room `v31 → v32`）；内置 `arm64-v8a` QuickJS-NG 沙盒引擎、Custom Web Connector 插件连接器中心、Web 登录态授权存储与权限详情管理。
-- **独立稳定与安全增强（v4.2.0）**：新增纯本地崩溃捕获自救页（`CrashReportStore` / `:crash` 独立进程）与诊断包一键导出、外链安全跳转策略（`SafeUriHandlerHost`），以及独立共存变体 `Eta Flat`（`io.github.mangi.eta.coexist`，系统作用域完全隔离），详见 [AGENTS.md](AGENTS.md) 与 [CHANGELOG.md](CHANGELOG.md)。
-
-### 新增第三方组件与原生库源码说明
-
-- **[QuickJS-NG](https://github.com/quickjs-ng/quickjs)**（MIT License，许可文件见 [quickjs-ng-MIT.txt](app/src/main/assets/licenses/quickjs-ng-MIT.txt)）：预编译原生库 [libeta_quickjs.so](app/src/main/jniLibs/arm64-v8a/libeta_quickjs.so) 基于上游 commit `6ec23107805f2bec02cd06d70eceee037c6095b9` 与本地 JNI 桥接源码 [eta_quickjs_jni.c](scripts/native/quickjs/eta_quickjs_jni.c) 编译而成，可通过 [build-quickjs-native.ps1](scripts/build-quickjs-native.ps1) 完整复现。
-- **[Mermaid](https://github.com/mermaid-js/mermaid)**（MIT License，许可文件见 [mermaid-MIT.txt](app/src/main/assets/licenses/mermaid-MIT.txt)）：离线图渲染脚本位于 [app/src/main/assets/mermaid/](app/src/main/assets/mermaid/)。
+本分支 = Eta Flat 4.7.8 + All In 网关 1.3.14-test (Build 291) + 提示词增强 v2 + 虚拟屏会话结束保留改造。
 
 ---
 
-以下为上游 **[Mangi-11/Eta](https://github.com/Mangi-11/Eta)** 原始说明文档：
+## 一、环境
 
-# Eta
+| 项 | 版本 |
+|---|---|
+| JDK | **25**（必须） |
+| Android SDK | platform **android-37**、build-tools **37.x** |
+| Gradle | 9.9.2（仓库自带 wrapper） |
+| ABI | 仅 arm64-v8a（so 预编译，无需 NDK） |
 
-**简体中文** | [English](README_EN.md)
+---
 
-[![GitHub Stars](https://img.shields.io/github/stars/Mangi-11/Eta?logo=github&label=Stars&color=1677FF)](https://github.com/Mangi-11/Eta/stargazers)
-[![GitHub Releases 累计下载量](https://img.shields.io/github/downloads/Mangi-11/Eta/total?logo=github&label=Downloads&color=1677FF)](https://github.com/Mangi-11/Eta/releases)
-![minSdk 34](https://img.shields.io/badge/minSdk-34-3DDC84?logo=android&logoColor=white)
-![Deep integrations for ColorOS and HyperOS](https://img.shields.io/badge/ROM%20Integrations-ColorOS%20%26%20HyperOS-1677FF)
-[![GPL-3.0 License](https://img.shields.io/github/license/Mangi-11/Eta?color=1677FF)](LICENSE)
+## 二、编译
 
-<a href="https://trendshift.io/repositories/116433"><img src="https://trendshift.io/api/badge/trendshift/repositories/116433/daily?language=Kotlin" alt="Eta · Trendshift Kotlin 日榜" width="250" height="55"></a>
+```bash
+git clone https://github.com/Bxdj99/Eta-Flat-PurgeV2.git eta-flat
+cd eta-flat
+./scripts/build-inline.sh :app:assembleCoexist     # 首次会联网拉依赖
+```
 
-**大模型时代的 Android 系统级 AI 助手与移动设备 Agent。**
+脚本会自动探测 JDK / SDK；也可手动指定：
 
-**Eta** 是面向手机与移动设备设计的 AI Agent，结合了 [Codex](https://openai.com/codex/) 这类 Coding Agent 的自主规划与执行能力，以及[豆包手机助手](https://o.doubao.com/)的跨应用 GUI 操作体验。
+```bash
+export JAVA_HOME=/你的/jdk-25
+export ANDROID_HOME=/你的/Android/Sdk
+```
 
-Eta 对标手机厂商预装的一方系统助手，围绕 Android 系统服务、厂商 ROM 与个人数据做了深度适配，**目标是做出大模型时代真正的 AI 手机体验**：
+产物：`app/build/outputs/apk/coexist/Eta-v4.7.9-coexist.apk`
 
-- **全方位的手机个人上下文**：直连系统与厂商底层数据及**小布记忆**（含一键闪记或收藏的小红书、抖音、B站图文与视频摘要），按需检索通知、短信验证码、通话、相册（文字与画面搜图）、录音摘要、便签、健康、剪贴板、聊天图片，以及账单收支、行程与外卖快递订单等等。
-- **系统与一方应用原生操作**：直接调用 Android API 与一方应用原生接口读写日历日程、管理闹钟与计时器、操作便签并控制各类系统开关；跨应用任务可在后台受信任**虚拟屏**静默执行。
-- **原生数字助理与系统入口**：将系统默认数字助理切换为 Eta 后，长按电源键即可带屏直唤（早期曾通过 Xposed 接管小布助手与超级小爱，现已演进为原生数字助理），支持 Android 16+ 实时活动（Live Updates / 流体云），并在适配 ROM 上支持电源键路由（唤起 Eta 或 Gemini）与解锁 Google 一圈即搜。
-- **完整的 Agent Runtime 与扩展**：独立实现 Agent Runtime 与 Agent Loop，内置并发 Subagent、定时任务、移动端 PTY 终端与 Linux、AI 生图、长期记忆、Skills、MCP 与酒馆角色陪伴。
+变体：
 
-支持自备 **API Key（BYOK）** 及 **Codex（ChatGPT）/ Grok 订阅登录**，模型由你自由选择。支持 **Android 14+** 设备，不限品牌，基础功能免 Root；Root 与 LSPosed 可进一步解锁后台虚拟屏、深层个人上下文与系统入口增强。
+| 命令 | 包名 |
+|---|---|
+| `:app:assembleCoexist` | `io.github.mangi.eta.coexist`（推荐，与官方版共存） |
+| `:app:assembleRelease` | `io.github.mangi.eta` |
+| `:app:assembleDebug` | `io.github.mangi.eta.dev` |
 
-[下载 APK](https://github.com/Mangi-11/Eta/releases) · [使用场景](#你可以直接对-eta-说) · [核心能力](#核心能力) · [权限分层](#权限与设备支持) · [快速开始](#快速开始) · [为什么做 Eta](docs/WHY_ETA.md)
+### 签名（可选）
 
-## 你可以直接对 Eta 说
+不配签名也能出包（回退 debug 签名）。要正式签名，二选一：
 
-- **电源键看屏问答与当前页代办** — *长按电源键直接针对当前屏幕提问，或让 Eta 原地帮你填表单信息、写外卖好评并提交等。*
-- **真机玩机与模块制作** — *“检查我这台手机当前的系统环境和配置，帮我写一个 Magisk 模块，打包好直接刷入。”*
-- **手机疑难杂症与排错分析** — *遇到异常耗电、通知不响、权限冲突或 App 闪退等手机疑难杂症，直接让 Eta 查系统状态、抓最近的 logcat 日志或分析安装包，快速定位并处理。*
-- **手机上自由 Vibe Coding** — *随时随地在完整 Linux 环境与 Android 自身 Root Shell 里写代码、建项目、拉仓库、跑测试，或在触控 PTY 终端里直接运行 Claude Code、Codex；开发 Android 应用或系统模块时，还能直接查看真机状态、系统底层并反编译系统组件，贴着真实环境开发调试。*
-- **打通小布记忆与个人数据** — *“翻一下我小布记忆里一键闪记或收藏的小红书攻略、抖音视频摘要、账单和机票订单，整理成下周出行计划写进日历，再定好出发当天的闹钟。”*
-- **后台静默跨应用办事** — *在新装或不常用的 App 里省去翻菜单的麻烦——例如“去机票软件里帮我找到换座位并选个靠窗位置，我在看视频别打扰我，到确认页再交给我”。*
-- **定时值守与多路调研** — *“每天早上 8 点整理昨天的通知和今日日程，有重要变化再提醒我；或者同时开几个 Subagent 并行调研资料。”*
-- **情感陪伴与角色互动** — *创建专属角色或导入酒馆（SillyTavern）角色卡，在世界书与独立剧情记忆中日常陪伴；结合手机里全方位的个人上下文，角色更懂你的日常，也能直接帮你查日程、定闹钟、操作手机。*
+```properties
+# 仓库根目录 keystore.properties（已被 .gitignore 忽略）
+storeFile=/绝对路径/your.jks
+storePassword=xxxx
+keyAlias=xxxx
+keyPassword=xxxx
+```
 
-## 界面预览
+```bash
+export ETA_RELEASE_STORE_FILE=/绝对路径/your.jks
+export ETA_RELEASE_STORE_PASSWORD=xxxx
+export ETA_RELEASE_KEY_ALIAS=xxxx
+export ETA_RELEASE_KEY_PASSWORD=xxxx
+```
 
-| 原生电源键全局唤醒 | 后台虚拟屏运行 | 虚拟屏实时预览与接管 |
-| :---: | :---: | :---: |
-| ![原生电源键全局唤醒](docs/Screenshots/assistant_wake.jpg) | ![后台虚拟屏运行](docs/Screenshots/virtual_display_capsule.jpg) | ![虚拟屏实时预览与接管](docs/Screenshots/virtual_display_preview.jpg) |
+### 常见报错
 
-| 全方位个人上下文 | 手机端 Vibe Coding | 触控 PTY 终端 |
-| :---: | :---: | :---: |
-| ![全方位个人上下文](docs/Screenshots/personal_context.jpg) | ![手机端 Vibe Coding](docs/Screenshots/vibe_coding.jpg) | ![触控 PTY 终端](docs/Screenshots/terminal_tui.jpg) |
+| 现象 | 处理 |
+|---|---|
+| `Unsupported class file major version` | JDK 不是 25，改 `JAVA_HOME` |
+| `Failed to find target with hash string 'android-37'` | sdkmanager 装 `platforms;android-37`、`build-tools;37.0.0` |
+| `SDK location not found` | 缺 `local.properties` 或 `ANDROID_HOME` |
+| 首次构建卡住 | 需要联网拉依赖（AGP / Kotlin / AndroidX） |
 
-| 设置 | 接管小布（历史演示） | 角色与情感陪伴 |
-| :---: | :---: | :---: |
-| ![设置](docs/Screenshots/settings.jpg) | ![接管小布（历史演示）](docs/Screenshots/chat_breeno_analysis.jpg) | ![角色与情感陪伴](docs/Screenshots/characters.jpg) |
+---
 
-## 核心能力
+## 三、安装
 
-### 系统级助手与个人生态
+```bash
+pm install -r -d /data/local/tmp/eta-install-479.apk     # -d 允许版本回退
+```
 
-- **全方位个人上下文**：按需检索通知历史、日历、位置、短信验证码、通话与通讯录、相册（文字 OCR 与画面搜图）、录音、剪贴板、健康汇总与聊天图片；ColorOS 上更直接打通**小布记忆**与 **ColorOS 聚合搜索服务（DMP）**，将平时一键闪记或收藏的小红书 / 抖音 / B站图文与视频摘要、随口记灵感、记忆合集、账单、行程、外卖快递、便签、录音摘要及收藏地点，全部开放给你自选的大模型调用。
-- **系统与一方原生操作**：直接调用 Android 与一方应用原生接口读写日历、管理闹钟与计时器、操作便签，并控制亮度、音量、勿扰、手电筒、Wi-Fi、蓝牙、热点、NFC、应用冻结等系统能力。
-- **原生数字助理与系统入口**：设为系统默认数字助理即可长按电源键带屏直唤（早期曾通过 Xposed 接管小布与超级小爱，现已演进为原生方案）；支持 Android 16+ 实时活动（Live Updates / 流体云 / 超级岛）、聊天长按语音输入（千问 / 豆包 / MiMo / DeepSeek）与多引擎播报；适配 ROM 支持长按电源键路由（唤起 Eta、Gemini 或系统默认助手，并自动校正默认助理）与解锁 Google 一圈即搜（手势条长按 / 双指识屏）。
-- **GUI 与后台虚拟屏**：结合无障碍与原图视觉跨应用操作；支持主屏原地接管，具备 Root 或 LSPosed 时跨应用任务默认在后台受信任虚拟屏静默运行，顶部胶囊内置实时微缩预览与随时接管，到达收银台或二维码页时一键移交主屏。
+**装之前必做**：备份并重置 `files/eta-purge/config.json`（若残留 `master:false`，新包会完全不生效）。
 
-### 自主编排与移动工具箱
+---
 
-- **并发 Subagent**：在独立上下文中同时运行多个子任务（内置 `explore`、`coder`、`plan` 及自定义模板），可单独配置轻量副模型并在聊天中实时查看步骤。
-- **定时任务**：支持单次、周期与 Cron 后台自动运行，支持仅在有变化时提醒或静默归档，对话中即可让 Eta 创建与管理。
-- **移动端终端、Linux 与 Vibe Coding**：具备与桌面端 Coding Agent 同样完整的读写文件、代码编辑、搜索与命令执行能力，搭配 Alpine / Debian 完整 Linux 环境（免 Root PRoot / Root chroot），可在手机上自由写代码、做项目；同时提供为移动触控设备独立重新设计实现的 PTY 控制台，可直接运行 Claude Code、Codex 等 TUI，并支持后台常驻任务与文件管理。
-- **网页浏览与 AI 生图**：提供网页搜索与可随时接管的内置浏览器；原生接入 Gemini、OpenAI、xAI、豆包、通义千问、硅基流动六大渠道文生图与图生图，聊天内直接出图并归档画廊。
+## 四、验证
 
-### 模型、扩展与交互体验
+```bash
+python3 -c "
+import json,time
+p='/data/data/io.github.mangi.eta.coexist/files/eta-purge/events.jsonl'
+for l in open(p).read().splitlines()[-6:]:
+    o=json.loads(l); print(time.strftime('%H:%M:%S',time.localtime(o['ts']/1000)),o['state'],o.get('detail','')[:120])
+"
+```
 
-- **模型生态**：支持 OpenAI（Chat Completions / Responses）、Anthropic、Gemini（含 Google Cloud Vertex AI）协议；内置 12 家主流服务商，支持自定义服务、`models.dev` 目录导入及 **Codex（ChatGPT）/ Grok 订阅登录**。
-- **情感陪伴与酒馆生态**：支持创建角色并兼容酒馆（SillyTavern）生态，支持 PNG / JSON 角色卡导入导出、用户人设、内嵌世界书、独立剧情记忆与回复原位编辑重生成；角色会话同样可结合手机个人上下文并调用工具，兼顾情感陪伴与实际办事。
-- **记忆与扩展**：支持 `MEMORY.md` 长期记忆、GitHub / ZIP 安装 Skills 与 Streamable HTTP MCP 远程工具。
-- **日常体验**：支持运行中排队与实时插话（Steer）、对话分支、原生 LaTeX 数学公式渲染、基于 **Miuix** 的原生质感界面与简/繁/英三语界面。
+正常输出：`installed … patches=56` → `injected build len=33640 msgs=…`（每轮一条）。
 
-# Eta 的定位
+- 只有 `injected` 无 `build` 前缀 = 请求级兜底在工作（构建期被跳过）
+- 完全没有 `injected` → 查 `config.json` 的 `master` / `prompt_inject`；`events.jsonl` 为空 → 查 `log_enabled`
+- `prompt-after.json` 不更新属正常（构建期注入路径下请求级幂等，不写快照）
 
-目前的手机端 AI 工具大致走向两个方向：
+---
 
-- **手机厂商预装的系统助手**拥有电源键入口、一方接口与私有数据生态，但模型和扩展能力相对封闭，通常绑定自家模型与预设场景。
-- **常见第三方移动 Agent**在模型自由度、Linux 沙盒、Skills 与标准系统权限上已经很成熟，但大多停留在通用接口与独立 App 形态，较少深入 Android 系统底层、厂商 ROM 生态与系统级入口。
+## 五、代码结构
 
-**Eta 试图把这两边打通**：一方面保留自由模型与完整 Agent 能力（并发 Subagent、定时任务、触控 PTY 终端与 Linux、AI 生图、Skills、MCP 与酒馆陪伴）；另一方面围绕 Android 系统服务、一方应用与厂商 ROM 做深度适配，将原生数字助理入口、后台受信任虚拟屏、全方位个人上下文与 Root 级真机控制真正接进同一个 Runtime。
+| 内容 | 路径 |
+|---|---|
+| 宿主本体 | `app/src/main/kotlin/io/github/mangi/eta/` |
+| All In 网关 | `app/src/main/java/com/gaeul/allin/` |
+| 提示词增强 v2 | `app/src/main/kotlin/io/github/mangi/eta/purge/`、`ui/screens/purge/`、`assets/eta_purge/` |
+| 虚拟屏保留 | `agent/virtualdisplay/VirtualDisplayTuning.kt` 等 |
 
-> 想了解项目背后的思考、手机 AI 生态边界与长期愿景，欢迎阅读：[《为什么做 Eta》](docs/WHY_ETA.md)。
+### 提示词增强 v2
 
-## 权限与设备支持
+| 能力 | 位置 |
+|---|---|
+| 构建期注入（末尾追加独立 system 消息） | `purge/PurgeRuntime.kt` → `augmentSystemMessages` |
+| 请求级兜底（OpenAI / Anthropic / Gemini / Responses） | `injectChatCompletions` / `injectInstructions` |
+| 56 项注入/清洗补丁（逐项开关） | `purge/PurgePatches.kt`，数据 `assets/eta_purge/patches.json` |
+| 默认注入稿 37204 B | `assets/eta_purge/default-prompt.txt` |
+| 响应重试 / 续写 | `agent/model/AgentLoop.kt` |
+| 压缩保护 | `agent/model/AgentContextSession.kt` |
+| 权限放宽 | `agent/runtime/AgentRuntimePolicy.kt` |
+| 面板 / 补丁页 / 状态页 / 编辑页 | `ui/screens/purge/` |
 
-- **普通设备（免 Root）**：完整对话与模型、情感陪伴与酒馆角色卡、AI 生图、Subagent、定时任务、记忆 / Skills / MCP、网页与浏览器、普通终端与 PRoot Linux、日历 / 通知 / 位置 / 应用使用统计、主屏 GUI Agent、Eta 原生数字助理。
-- **Root 设备**：后台虚拟屏、系统开关与一方应用原生操作（闹钟管理 / 便签等）、应用管理、深层个人上下文（短信 / 通话 / 相册搜图 / 健康 / 聊天图片等）、Root Shell & chroot。
-- **LSPosed + 适配 ROM**：后台虚拟屏、ColorOS / HyperOS 电源键路由（唤起 Eta 或 Gemini）、小布记忆直连查询、解锁 Google 一圈即搜（手势条长按 / 双指识屏）。
+配置：`files/eta-purge/config.json`，字段 `master prompt_inject prompt_text rules_text scope_roleplay identity_strip rewrites_json boost_enabled boost_text refusal_retry continue_retry prefill_guidance compaction_guard subagent_depth_enabled permission_relax log_enabled inject_all_purposes patch_off guardBypass entryLongPress promptSnapshots`。
 
-完整权限与机型说明见 [设备支持与权限边界](docs/ROOTLESS_SUPPORT.md)。
+数据目录：`config.json / default-prompt.txt / patches.json / status.json / events.jsonl / prompt-before.json / prompt-after.json`。
 
-## 快速开始
+`subagent_depth_enabled` 不可用（release 守卫被 R8 内联，面板灰掉）。
 
-1. 从 [Releases](https://github.com/Mangi-11/Eta/releases) 下载安装 APK，在「模型提供商」配置 API Key（或登录 Codex / Grok 订阅）并添加模型。
-2. 打开「权限健康」页面按需授予系统与工具权限，并在系统中为 Eta 开启自启动与后台锁定。
-3. （可选）进入「Linux 工具环境」安装发行版与常用工具。
-4. （可选，Root / LSPosed 设备）授予 Eta Root 权限，并在 LSPosed 管理器中激活 Eta 模块、勾选对应作用域后重启手机。
+---
 
-> **隐私提示**：任务所需的上下文、图片与工具结果会发送至你配置的模型服务；敏感工具与 MCP 的原始结果不会写入本地聊天记录，并支持对话导出与整库备份迁移。
+## 六、更新与合并上游
 
-## 更多文档
+### 上游地址
 
-- [为什么做 Eta](docs/WHY_ETA.md)：项目初衷、手机 AI 生态观察与 Agentic OS 展望
-- [设备支持与权限边界](docs/ROOTLESS_SUPPORT.md)：免 Root / Root / LSPosed 能力范围与后台说明
-- [技术实现](docs/TECHNICAL.md)：设备工具、个人数据检索、浏览器、终端与系统集成
-- [Agent Runtime](docs/AGENT_RUNTIME.md)：Agent Loop、Provider、Steer、文件工具与断线恢复
-- [语音配置](docs/VOICE.md)：在线语音识别与语音播报配置
-- [角色功能](docs/CHARACTERS.md)：酒馆角色卡兼容、世界书与独立记忆
-- [HyperOS 系统入口](docs/HYPEROS_SYSTEM_ENTRY.md)：HyperOS 电源键与一圈即搜适配说明
-- [终端原生组件](docs/TERMINAL_NATIVE.md)：PTY 与 PRoot 原生组件构建方式
+| 项目 | 地址 |
+|---|---|
+| Eta Flat | `https://github.com/Bxdj99/eta-flat`（分支 `main`） |
+| All In | `https://github.com/Bxdj99/All-in`（分支 `main`） |
+| eta-purge | `https://github.com/Bxdj99/eta-purge`（分支 `main`） |
 
-## 关于 PR 与贡献
+### 首次配置 remote
 
-本项目已关闭外部 PR，只接受协作者提交。
+```bash
+cd eta-flat
+git remote add origin https://github.com/Bxdj99/eta-flat.git   # 若还没有
+git remote -v
+```
 
-AI 时代下，处理外部 PR 变得比以往更加困难：大量由 AI 生成的 PR 中，模型能力与提交者水平参差不齐，容易混入不少 AI slop。加上处理流程繁琐，不仅要来回沟通、对齐项目架构，还要自己 Review 代码、跑测试验证——实在太累了，成本远高于拿到 Issue 后直接在内部用 AI 实现，还不如自己写。
+### 拉取并合并 Eta Flat 上游
 
-新功能需求、问题反馈或功能贡献，欢迎直接在 [Issues](https://github.com/Mangi-11/Eta/issues) 及评论区提交你的思路或 **Prompt**，方便 AI 直接读取上下文完成实现。谢谢大家的理解与支持！
+```bash
+git checkout main
+git fetch origin --tags
+git log --oneline origin/main -5     # 看上游最新到哪了
 
-## Star History
+# 合并（二选一）
+git merge origin/main --no-edit
+# 或按某个 tag 合：git merge v4.7.0 --no-edit
+```
 
-<p align="center">
-  <a href="https://www.star-history.com/#Mangi-11/Eta&Date">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Mangi-11/Eta&type=Date&theme=dark">
-      <img src="https://api.star-history.com/svg?repos=Mangi-11/Eta&type=Date" alt="Eta Star History" width="800">
-    </picture>
-  </a>
-</p>
+有冲突时：
 
-## 参考与致谢
+```bash
+git status                        # 列出冲突文件
+# 逐个打开文件，保留两边需要的部分，删掉 <<<<<<< ======= >>>>>>> 标记
+git add <冲突文件>
+git merge --continue
+```
 
-- [Pi Coding Agent](https://github.com/earendil-works/pi)：Eta Agent Runtime 的核心参考，包括 Agent Loop、Tool Calling、steering 与 transcript 状态管理。
-- [OmniBot](https://github.com/omnimind-ai/OmniBot)：Android AI Agent 方向的参考项目。
-- [libxposed API](https://github.com/libxposed/api)：现代 Xposed API。
-- [Miuix](https://github.com/compose-miuix-ui/miuix)：UI 组件库。
+冲突高发文件（都是我们改过的地方，冲突时**保留我们的改动**，上游新内容另加）：
 
-## 许可证
+| 文件 | 保留什么 |
+|---|---|
+| `EtaApp.kt` | `PurgeRuntime.install(this)` + `EmbeddedGateway.startGateway` |
+| `AgentPromptBuilder.kt` | `PurgeRuntime.augmentSystemMessages(buildList{…})` 包住整个返回值 |
+| `OpenAiRequestMessages.kt` | `PurgeRuntime.injectChatCompletions` / `injectInstructions` 两处调用 |
+| `AnthropicMessagesRequest.kt`、`Gemini*Request.kt`(3 个) | `PurgeRuntime.injectInstructions` + `allowsPurpose` 条件 |
+| `AgentLoop.kt` | 拒答重试、空回复重试、OUTPUT_LIMIT 续写、`guardBypassEnabled` |
+| `AgentContextSession.kt` | `compactionGuardEnabled` 分支 |
+| `AgentRuntimePolicy.kt` | `permissionRelaxEnabled` 分支 |
+| `AgentAppRoot.kt` / `AgentAppShell.kt` / `AppRoute.kt` | 4 个 purge 路由 + 长按入口 |
+| `SettingsScreen.kt` / `Prefs.kt` | 虚拟屏保留时间下拉 + `getAgentInt/setAgentInt` |
+| `AndroidManifest.xml` | All In 组件 |
+| `strings.xml` | `purge_*` 字符串 |
+| `VirtualDisplayTuning.kt` 等 | 虚拟屏宽限保留（新文件，冲突取 ours） |
 
-Copyright © 2026 [蛮吉 (Mangi-11)](https://github.com/Mangi-11)
+合并后逐项核对（缺了就从 `git show f5554896^` 或 diff 里捞回来）：
 
-本项目基于 GPL-3.0 开源，详情请参阅 [LICENSE](LICENSE)。
+1. `git grep -n "PurgeRuntime\."` 应命中：`AgentPromptBuilder` / `OpenAiRequestMessages` / `AnthropicMessagesRequest` / `Gemini*Request`(3) / `AgentLoop` / `AgentAppShell` / `EtaApp`
+2. `AgentPromptBuilder.buildSystemMessages` 签名变了 → 重包 `PurgeRuntime.augmentSystemMessages(buildList{…})`
+3. `AgentLoop` 重试块 → `refusalRetryEnabled` / `continueRetryEnabled` / `isRefusalResponse` / `refusalProbeText` / `guardBypassEnabled`
+4. `AgentRuntimePolicy.permissions` → `permissionRelaxEnabled` 分支
+5. `AgentContextSession.compact` → `compactionGuardEnabled` 分支（`if (!final) throw failure` 前 `return`）
+6. 别覆盖 `purge/` 目录
+7. 保留用户补丁（见下）
+8. 升 `app/build.gradle.kts` 的 `versionCode` / `versionName` → 编译 → 验证
 
-<sub>社区：<a href="https://linux.do">LINUX DO</a></sub>
+### 用户补丁（同步上游必留）
+
+| 补丁 | 位置 |
+|---|---|
+| All In 包名通用化 | `com/gaeul/allin/MainActivity.java`：`getPackageName()` |
+| 删除 All In 自更新 | `assets/dashboard.html`、`MainActivity.java` 的 `checkAppUpdate` 等桥接；保留 `configureBackgroundKeepAlive`（带 `@JavascriptInterface`） |
+| 删除 All In 保活体系 | 14 个类 + `GatewayService/GatewayServer/PermissionCenter/MainActivity` 引用；保留 `token-maintenance`、`allin-checkin` |
+| 虚拟屏会话结束不拆屏 + 胶囊小窗 | `VirtualDisplayTuning.kt`、`VirtualDisplayController.kt`、`AgentRuntimeService.kt`、`AgentRuntimeOverlayHost.kt`、`Prefs.kt`、`SettingsScreen.kt` |
+| 定时任务终端修复 | `AgentLoop` 等（提交 `92803598`） |
+| 启动自动拉起网关 | `EtaApp.kt`、`gateway/EmbeddedGateway.kt` |
+| 提示词增强 v2 | `purge/*`、`ui/screens/purge/*`、`assets/eta_purge/` |
+
+### 同步 All In 上游
+
+```bash
+git clone https://github.com/Bxdj99/All-in.git allin-new
+rm -rf app/src/main/java/com/gaeul app/src/main/java/fi
+cp -a allin-new/app/src/main/java/com/gaeul app/src/main/java/
+cp -a allin-new/app/src/main/java/fi app/src/main/java/
+cp -a allin-new/app/src/main/assets/. app/src/main/assets/
+```
+
+覆盖后重打上表补丁 → 编译 → 验证。
+
+### 推送
+
+大历史一次推会 408 超时。分批推：
+
+```bash
+for C in $(git rev-list --reverse origin/main..main | awk 'NR%25==0'); do
+  git push <url> "$C:refs/heads/main"
+done
+```
+
+---
+
+## 七、踩过的坑
+
+1. `config.json` 残留 `master:false` → 新包完全不生效，装前重置
+2. 字段名必须 snake_case（写错被忽略，落默认值）
+3. `prompt_text` 有缓存 → 面板保存会 `invalidate()`，手改文件需改 mtime
+4. 新增补丁表要在 `install()` 里 `PurgePatches.load(...)`，否则 0 项
+5. `augmentSystemMessages` 必须包住 `buildSystemMessages` 整个返回值
+6. 中文是字符数：37204 B ≈ 33390 字符
+7. `events.jsonl` 可清空，无害
+8. 拒答识别 `isRefusalResponse` 有 900 字上限，长拒答不会被判为拒答
