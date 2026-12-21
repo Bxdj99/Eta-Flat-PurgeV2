@@ -442,6 +442,7 @@ internal object PurgeRuntime {
                 .put("master", masterEnabled())
                 .put("inject", injectEnabled())
                 .put("promptChars", prompt()?.length ?: 0)
+                .put("activeRule", activeRuleId(d) ?: "")
                 .put("updatedAt", System.currentTimeMillis())
             File(d, "status.json").writeText(json.toString(2))
         }

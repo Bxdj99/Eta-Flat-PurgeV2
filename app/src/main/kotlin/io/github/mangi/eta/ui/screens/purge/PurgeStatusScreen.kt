@@ -57,6 +57,11 @@ internal fun PurgeStatusScreen(
             SmallTitle(text = stringResource(R.string.purge_status_group_prompt))
             Card {
                 BasicComponent(
+                    title = "当前生效",
+                    summary = (status.activeRule?.let { "规则 $it" } ?: "骨架 prompt-core.md") +
+                        " · 生效 ${status.effectiveChars} 字符（规则库 ${status.ruleCount} 套）",
+                )
+                BasicComponent(
                     title = stringResource(R.string.purge_status_skeleton_chars),
                     summary = "${status.promptChars} 字符",
                 )

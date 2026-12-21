@@ -1,11 +1,15 @@
 package io.github.mangi.eta.ui.screens.purge
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.mangi.eta.purge.PurgeRuntime
 import io.github.mangi.eta.purge.PurgeStore
 import io.github.mangi.eta.ui.components.ScaffoldPage
@@ -23,7 +27,21 @@ internal fun PurgeRulesScreen(
     val context = LocalContext.current
     var rules by remember { mutableStateOf(PurgeStore.rules(context)) }
     var active by remember { mutableStateOf(PurgeStore.activeRule(context)) }
+    var effectiveChars by remember { mutableStateOf(PurgeRuntime.prompt()?.length ?: 0) }
     var message by remember { mutableStateOf<String?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val reload: () -> Unit = {
+        rules = PurgeStore.rules(context)
+        active = PurgeStore.activeRule(context)
+        effectiveChars = PurgeRuntime.prompt()?.length ?: 0
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) reload()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     ScaffoldPage(
         title = "规则库",
@@ -34,7 +52,8 @@ internal fun PurgeRulesScreen(
             Card {
                 BasicComponent(
                     title = if (active == null) "骨架 prompt-core.md" else "规则 $active",
-                    summary = if (active == null) "未启用规则集，使用骨架 + scenes 场景库" else "已启用规则集（取代骨架）",
+                    summary = (if (active == null) "未启用规则集，使用骨架 + scenes 场景库" else "已启用规则集（取代骨架）") +
+                        " · 实际生效 $effectiveChars 字符",
                 )
             }
         }
@@ -65,8 +84,8 @@ internal fun PurgeRulesScreen(
                     onClick = {
                         message = if (PurgeStore.setActiveRule(context, null)) {
                             PurgeRuntime.invalidate()
-                            active = null
-                            rules = PurgeStore.rules(context)
+                            PurgeRuntime.writeStatus(context)
+                            reload()
                             "已取消启用"
                         } else {
                             "操作失败"
@@ -76,8 +95,7 @@ internal fun PurgeRulesScreen(
                 ArrowPreference(
                     title = "刷新列表",
                     onClick = {
-                        rules = PurgeStore.rules(context)
-                        active = PurgeStore.activeRule(context)
+                        reload()
                         message = null
                     },
                 )
@@ -86,6 +104,7 @@ internal fun PurgeRulesScreen(
                     summary = "让下一轮请求立即重读规则/骨架",
                     onClick = {
                         PurgeRuntime.invalidate()
+                        reload()
                         message = "缓存已清除"
                     },
                 )

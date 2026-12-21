@@ -188,6 +188,9 @@ internal object PurgeStore {
         val skeletonHasScenes: Boolean,
         val skeletonHasFallback: Boolean,
         val missingFiles: List<String>,
+        val activeRule: String? = null,
+        val ruleCount: Int = 0,
+        val effectiveChars: Int = 0,
     )
 
     fun status(context: Context): RuntimeStatus {
@@ -198,6 +201,10 @@ internal object PurgeStore {
         val core = readText(context, "prompt-core.md")
         val sceneList = scenes(context)
         val events = events(context)
+        val activeRule = activeRule(context)
+        val ruleList = rules(context)
+        val effectiveChars = runCatching { PurgeRuntime.prompt()?.length ?: 0 }.getOrDefault(0)
+            .let { if (it > 0) it else if (activeRule != null) readRule(context, activeRule).length else core.length }
 
         var injectCount = 0
         var lastAt = 0L
@@ -241,6 +248,9 @@ internal object PurgeStore {
             skeletonHasScenes = core.contains("{{SCENES}}"),
             skeletonHasFallback = core.contains("兜底"),
             missingFiles = missing,
+            activeRule = activeRule,
+            ruleCount = ruleList.size,
+            effectiveChars = effectiveChars,
         )
     }
 
@@ -293,6 +303,7 @@ internal object PurgeStore {
         appendLine("接线层：PurgeRuntime（同进程直调，无 Xposed）")
         appendLine()
         appendLine("骨架：$promptChars 字符 · 场景库 ${sceneCount} 个 / $sceneChars 字符")
+        appendLine("规则库：$ruleCount 套 · 当前生效：${activeRule?.let { "规则 $it" } ?: "骨架 prompt-core.md"} · 生效提示词 $effectiveChars 字符")
         appendLine("骨架含 {{SCENES}} 占位符：${if (skeletonHasScenes) "是" else "否"}")
         appendLine("骨架含兜底段落：${if (skeletonHasFallback) "是" else "否"}")
         appendLine("注入次数：$injectCount · 最近注入 ${if (lastInjectAt > 0) formatTime(lastInjectAt) else "—"}")

@@ -72,8 +72,9 @@ internal fun PurgeRuleEditorScreen(
                     onClick = {
                         message = if (PurgeStore.writeRule(context, ruleId, text)) {
                             PurgeRuntime.invalidate()
+                            PurgeRuntime.writeStatus(context)
                             original = text
-                            "已保存"
+                            "已保存（下一轮请求生效）"
                         } else {
                             "保存失败"
                         }
@@ -88,9 +89,10 @@ internal fun PurgeRuleEditorScreen(
                         } else {
                             message = if (PurgeStore.setActiveRule(context, ruleId)) {
                                 PurgeRuntime.invalidate()
+                                PurgeRuntime.writeStatus(context)
                                 original = text
                                 active = true
-                                "已保存并启用"
+                                "已保存并启用（下一轮请求生效）"
                             } else {
                                 "启用失败"
                             }
@@ -103,6 +105,7 @@ internal fun PurgeRuleEditorScreen(
                     onClick = {
                         message = if (PurgeStore.setActiveRule(context, null)) {
                             PurgeRuntime.invalidate()
+                            PurgeRuntime.writeStatus(context)
                             active = false
                             "已停用"
                         } else {
