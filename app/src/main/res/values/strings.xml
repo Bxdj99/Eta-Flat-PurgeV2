@@ -1734,6 +1734,8 @@
   <string name="purge_switch_refusal_probe_summary">识别到文字拒答时追加继续指令并重发，单次最多 2 次</string>
   <string name="purge_switch_auto_retry">自动重试</string>
   <string name="purge_switch_auto_retry_summary">服务商内容拦截或空响应时自动补发，单次最多 2 次</string>
+  <string name="purge_switch_guard_bypass">旁路循环守卫硬熔断</string>
+  <string name="purge_switch_guard_bypass_summary">达到轮次上限、连续失败等硬熔断时不再暂停，继续执行（dsh-purge deny→allow 思路）</string>
   <string name="purge_switch_strip_identity">剥离宿主身份</string>
   <string name="purge_switch_strip_identity_summary">发送前移除宿主提示词里的「运行载体：Eta」身份声明，保留设备与模型事实</string>
   <string name="purge_switch_safety">安全层</string>

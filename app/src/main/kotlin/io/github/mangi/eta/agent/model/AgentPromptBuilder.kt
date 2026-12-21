@@ -150,7 +150,7 @@ internal object AgentPromptBuilder {
         extraSystemContext: String = "",
         deviceProfile: AgentDeviceProfile? = null,
         visibleToolNames: Set<String>? = null,
-    ): List<AgentMessage.System> = buildList {
+    ): List<AgentMessage.System> = io.github.mangi.eta.purge.PurgeRuntime.augmentSystemMessages(buildList {
         if (roleplayContext == null && config.systemPrompt.isNotBlank()) {
             add(AgentMessage.system(config.systemPrompt))
         }
@@ -213,7 +213,7 @@ internal object AgentPromptBuilder {
         if (extraSystemContext.isNotBlank()) {
             add(AgentMessage.system(extraSystemContext))
         }
-    }
+    })
 
     private fun buildCoreSystemPrompt(
         config: AgentModelClient.ModelConfig,

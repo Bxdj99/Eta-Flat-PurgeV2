@@ -101,6 +101,12 @@ sealed interface AppRoute : NavKey {
     data class PurgeSceneEditor(val fileName: String) : AppRoute
 
     @Serializable
+    data object PurgeRules : AppRoute
+
+    @Serializable
+    data class PurgeRuleEditor(val ruleId: String) : AppRoute
+
+    @Serializable
     data object Settings : AppRoute
 
     @Serializable

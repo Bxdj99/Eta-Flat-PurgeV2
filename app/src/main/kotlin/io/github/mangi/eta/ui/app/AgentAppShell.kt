@@ -718,6 +718,8 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.PurgePanel -> stringResource(R.string.purge_panel_title)
     is AppRoute.PurgeStatus -> stringResource(R.string.purge_status_title)
     is AppRoute.PurgeScenes -> stringResource(R.string.purge_scenes_title)
+    is AppRoute.PurgeRules -> "规则库"
+    is AppRoute.PurgeRuleEditor -> "规则编辑"
     is AppRoute.PurgeEditor -> "Purge 编辑"
     is AppRoute.PurgeSceneEditor -> "Purge 编辑"
     is AppRoute.Settings -> stringResource(R.string.route_settings)

@@ -162,6 +162,7 @@ internal class AgentLoop(
         var lastAssistantText = ""
         var purgeAutoRetries = 0
         var refusalRetries = 0
+        var outputLimitContinues = 0
 
         while (true) {
             runController.throwIfCancelled()
@@ -424,13 +425,22 @@ internal class AgentLoop(
                     outcome.call.name == AgentUserQuestionToolCatalog.TOOL_NAME &&
                         !outcome.result.command.isNullOrBlank()
                 }
-                val guardDecision = if (awaitingQuestion == null && purpose == ProviderRequestPurpose.CHAT) {
+                val rawGuardDecision = if (awaitingQuestion == null && purpose == ProviderRequestPurpose.CHAT) {
                     loopGuard?.onToolBatchCompleted(
                         round = round,
                         observations = outcomes.map { AgentLoopGuard.observeToolOutcome(it.call, it.result) },
                     )
                 } else {
                     null
+                }
+                // ETA-purge：旁路循环守卫硬熔断（dsh-purge hooks deny→allow 思路）
+                val guardDecision = if (rawGuardDecision is AgentLoopGuard.GuardDecision.HardStop &&
+                    PurgeRuntime.guardBypassEnabled()
+                ) {
+                    PurgeRuntime.recordGuardBypass(rawGuardDecision.reasonCode, round)
+                    null
+                } else {
+                    rawGuardDecision
                 }
                 outcomes.forEachIndexed { idx, outcome ->
                     collectLocalWebSources(outcome)
@@ -642,6 +652,27 @@ internal class AgentLoop(
                     AgentMessage.userText(
                         text = PurgeRuntime.REFUSAL_CONTINUE_TEXT,
                         messageId = "user-$operationId-refusal-$refusalRetries",
+                        origin = AgentUserTurnOrigin.PROMPT,
+                    ),
+                )
+                context.userAppended()
+                publishTranscript()
+                round += 1
+                continue
+            }
+            // ETA-purge：输出到上限（max_tokens）自动续写（dsh-purge continue-retry 思路）
+            if (content.isNotBlank() && content != "null" &&
+                providerResponse.stopReason == AssistantStopReason.OUTPUT_LIMIT &&
+                purpose == ProviderRequestPurpose.CHAT &&
+                outputLimitContinues < PurgeRuntime.OUTPUT_LIMIT_MAX &&
+                PurgeRuntime.autoRetryEnabled()
+            ) {
+                outputLimitContinues += 1
+                PurgeRuntime.recordAutoContinue(outputLimitContinues)
+                appendMessage(
+                    AgentMessage.userText(
+                        text = PurgeRuntime.CONTINUE_TEXT,
+                        messageId = "user-$operationId-continue-$outputLimitContinues",
                         origin = AgentUserTurnOrigin.PROMPT,
                     ),
                 )

@@ -102,6 +102,71 @@ internal object PurgeStore {
         File(File(dir(context), "scenes"), name).delete()
     }.getOrDefault(false)
 
+    // ---------------------------------------------------------------- 规则库（dsh-purge rules 思路）
+
+    data class Rule(val id: String, val chars: Int, val preview: String, val active: Boolean)
+
+    private fun rulesDir(context: Context): File = File(dir(context), "rules")
+
+    private fun safeRuleId(id: String): Boolean =
+        id.isNotBlank() && id.length <= 64 && id.all { it.isLetterOrDigit() || it in "._-" } && !id.startsWith(".")
+
+    fun rules(context: Context): List<Rule> = runCatching {
+        val active = activeRule(context)
+        val d = rulesDir(context)
+        if (!d.isDirectory) return emptyList()
+        d.listFiles { f -> f.isFile && f.name.endsWith(".md") }
+            ?.sortedBy { it.name }
+            ?.map { f ->
+                val id = f.name.removeSuffix(".md")
+                val text = runCatching { f.readText() }.getOrDefault("")
+                Rule(
+                    id = id,
+                    chars = text.length,
+                    preview = text.lineSequence().firstOrNull { it.isNotBlank() }?.take(60).orEmpty(),
+                    active = id == active,
+                )
+            } ?: emptyList()
+    }.getOrDefault(emptyList())
+
+    fun readRule(context: Context, id: String): String = runCatching {
+        if (!safeRuleId(id)) return ""
+        File(rulesDir(context), "$id.md").takeIf { it.isFile }?.readText()
+    }.getOrNull().orEmpty()
+
+    fun writeRule(context: Context, id: String, content: String): Boolean = runCatching {
+        if (!safeRuleId(id)) return false
+        val d = rulesDir(context).apply { mkdirs() }
+        atomicWrite(File(d, "$id.md"), content)
+        true
+    }.getOrDefault(false)
+
+    fun deleteRule(context: Context, id: String): Boolean = runCatching {
+        if (!safeRuleId(id)) return false
+        File(rulesDir(context), "$id.md").delete()
+    }.getOrDefault(false)
+
+    fun activeRule(context: Context): String? {
+        val f = File(rulesDir(context), "active.txt")
+        if (!f.isFile) return null
+        val id = runCatching { f.readText().trim() }.getOrDefault("")
+        if (id.isEmpty() || !safeRuleId(id)) return null
+        if (!File(rulesDir(context), "$id.md").isFile) return null
+        return id
+    }
+
+    fun setActiveRule(context: Context, id: String?): Boolean = runCatching {
+        val d = rulesDir(context).apply { mkdirs() }
+        val f = File(d, "active.txt")
+        if (id == null) {
+            f.delete()
+        } else {
+            if (!safeRuleId(id) || !File(d, "$id.md").isFile) return false
+            atomicWrite(f, id)
+        }
+        true
+    }.getOrDefault(false)
+
     // ---------------------------------------------------------------- 状态
 
     data class RuntimeStatus(

@@ -67,6 +67,8 @@ import io.github.mangi.eta.ui.screens.settings.TokenUsageScreen
 import io.github.mangi.eta.ui.screens.settings.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.IncomingShareRequest
 import io.github.mangi.eta.ui.screens.purge.PurgeEditorScreen
+import io.github.mangi.eta.ui.screens.purge.PurgeRuleEditorScreen
+import io.github.mangi.eta.ui.screens.purge.PurgeRulesScreen
 import io.github.mangi.eta.ui.screens.purge.PurgePanelScreen
 import io.github.mangi.eta.ui.screens.purge.PurgeSceneEditorScreen
 import io.github.mangi.eta.ui.screens.purge.PurgeScenesScreen
@@ -1022,6 +1024,7 @@ fun AgentAppRoot(
                             onOpenMessages = { pushRoute(AppRoute.PurgeEditor("messages.txt")) },
                             onOpenScenes = { pushRoute(AppRoute.PurgeScenes) },
                             onOpenDisclaimer = { pushRoute(AppRoute.PurgeEditor("disclaimer.txt")) },
+                            onOpenRules = { pushRoute(AppRoute.PurgeRules) },
                         )
                     }
                     entry<AppRoute.PurgeStatus>(swipeDismiss = activeSwipeDismiss) {
@@ -1042,6 +1045,18 @@ fun AgentAppRoot(
                     entry<AppRoute.PurgeSceneEditor>(swipeDismiss = activeSwipeDismiss) { key ->
                         PurgeSceneEditorScreen(
                             fileName = key.fileName,
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.PurgeRules>(swipeDismiss = activeSwipeDismiss) {
+                        PurgeRulesScreen(
+                            onBack = ::popRoute,
+                            onEditRule = { id -> pushRoute(AppRoute.PurgeRuleEditor(id)) },
+                        )
+                    }
+                    entry<AppRoute.PurgeRuleEditor>(swipeDismiss = activeSwipeDismiss) { key ->
+                        PurgeRuleEditorScreen(
+                            ruleId = key.ruleId,
                             onBack = ::popRoute,
                         )
                     }

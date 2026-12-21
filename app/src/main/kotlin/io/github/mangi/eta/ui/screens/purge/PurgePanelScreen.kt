@@ -29,6 +29,7 @@ internal fun PurgePanelScreen(
     onOpenMessages: () -> Unit,
     onOpenScenes: () -> Unit,
     onOpenDisclaimer: () -> Unit,
+    onOpenRules: () -> Unit,
 ) {
     val context = LocalContext.current
     var config by remember { mutableStateOf(PurgeStore.loadConfig(context)) }
@@ -126,6 +127,13 @@ internal fun PurgePanelScreen(
                     onCheckedChange = { update(PurgeConfig.KEY_AUTO_RETRY, it) },
                 )
                 SwitchPreference(
+                    title = stringResource(R.string.purge_switch_guard_bypass),
+                    summary = stringResource(R.string.purge_switch_guard_bypass_summary),
+                    checked = config.guardBypass,
+                    enabled = config.master,
+                    onCheckedChange = { update(PurgeConfig.KEY_GUARD_BYPASS, it) },
+                )
+                SwitchPreference(
                     title = stringResource(R.string.purge_switch_safety),
                     summary = stringResource(R.string.purge_switch_safety_summary),
                     checked = config.safety,
@@ -171,6 +179,11 @@ internal fun PurgePanelScreen(
                     title = stringResource(R.string.purge_open_disclaimer),
                     summary = stringResource(R.string.purge_open_disclaimer_summary),
                     onClick = onOpenDisclaimer,
+                )
+                ArrowPreference(
+                    title = "规则库（多套提示词）",
+                    summary = "切换整套规则集（dsh-purge 思路）；启用后取代骨架 prompt-core.md",
+                    onClick = onOpenRules,
                 )
             }
         }

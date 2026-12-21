@@ -28,3 +28,4 @@ scenes/22.md
 scenes/23.md
 scenes/24.md
 scenes/25.md
+rules/dsh-1.1.71.md
