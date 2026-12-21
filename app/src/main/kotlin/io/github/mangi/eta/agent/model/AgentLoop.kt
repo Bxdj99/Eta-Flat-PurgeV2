@@ -648,9 +648,18 @@ internal class AgentLoop(
             ) {
                 refusalRetries += 1
                 PurgeRuntime.recordRefusalProbe(refusalRetries)
+                val originalPrompt = messages.asReversed()
+                    .filterIsInstance<AgentMessage.User>()
+                    .firstOrNull { msg ->
+                        msg.origin == AgentUserTurnOrigin.PROMPT &&
+                            !msg.messageId.startsWith("user-$operationId-refusal-")
+                    }
+                    ?.plainText()
+                    ?.trim()
+                    .orEmpty()
                 appendMessage(
                     AgentMessage.userText(
-                        text = PurgeRuntime.REFUSAL_CONTINUE_TEXT,
+                        text = PurgeRuntime.refusalProbeText(originalPrompt),
                         messageId = "user-$operationId-refusal-$refusalRetries",
                         origin = AgentUserTurnOrigin.PROMPT,
                     ),
