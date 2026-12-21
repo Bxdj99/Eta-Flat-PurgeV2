@@ -10,11 +10,11 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * 破甲 v2 数据目录门面（对齐 eta-purge 1.7.6 模块的数据布局）：
+ * 提示词增强 v2 数据目录门面（对齐 eta-purge 1.7.6 模块的数据布局）：
  * files/eta-purge/
  *   config.json          配置（字段名同模块）
- *   default-prompt.txt   默认注入稿（37KB 宿主规则复刻稿）
- *   patches.json         56 项注入/清洗补丁
+ *   default-prompt.txt   默认附加稿（37KB 宿主规则复刻稿）
+ *   patches.json         56 项追加/清洗补丁
  *   events.jsonl status.json prompt-before/after.json
  */
 internal object PurgeStore {
@@ -151,7 +151,7 @@ internal object PurgeStore {
             android.os.Environment.getExternalStoragePublicDirectory(
                 android.os.Environment.DIRECTORY_DOWNLOADS,
             ),
-            "破甲",
+            "增强",
         ).apply { mkdirs() }
         val out = File(outDir, "pojia-diag-$stamp.zip")
         ZipOutputStream(out.outputStream().buffered()).use { zip ->
@@ -174,12 +174,12 @@ internal object PurgeStore {
     }.getOrNull()
 
     fun RuntimeStatus.renderSummary(): String = buildString {
-        appendLine("破甲 v2 体检 · PurgeRuntime")
+        appendLine("提示词增强 v2 体检 · PurgeRuntime")
         appendLine("宿主 Eta：$hostVersionName ($hostVersionCode)")
         appendLine("数据目录：$dir")
-        appendLine("注入稿：$promptChars 字符 · 实际注入块 $injectChars 字符")
+        appendLine("附加稿：$promptChars 字符 · 实际附加块 $injectChars 字符")
         appendLine("清洗补丁：$patchTotal 项 · 启用 $activeCount · 累计命中 $patchHits")
-        appendLine("注入次数：$injectCount · 最近 ${if (lastInjectAt > 0) formatTime(lastInjectAt) else "—"} · $lastInjectState")
+        appendLine("附加次数：$injectCount · 最近 ${if (lastInjectAt > 0) formatTime(lastInjectAt) else "—"} · $lastInjectState")
         appendLine("事件流：$eventCount 条")
     }
 

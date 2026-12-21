@@ -2,12 +2,12 @@
 
 
 > [!WARNING]
-> **本分支已迁移到新仓库**：<https://github.com/Bxdj99/Eta-Flat-PurgeV2>（默认分支 `main`，含破甲 v2 内嵌）。
-> 破甲 v2 说明见仓库内 `docs/PURGE-V2.md`。旧仓库 Eta-Flat-Allin-Purge 与旧 4.7.7 分支已废弃。
+> **主仓库**：<https://github.com/Bxdj99/Eta-Flat-PurgeV2>（默认分支 `main`）。
+> 使用与同步说明见 `docs/PURGE-V2.md`；旧仓库 Eta-Flat-Allin-Purge 已废弃。
 
 > [!TIP]
 > **只想编译出包？直接看 [BUILD.md](BUILD.md)** —— 环境要求（JDK 25 / SDK 37）、三条命令、签名与常见报错都在里面。
-> 当前分支 `por-allin-purge` 是**成品分支**，已包含全部内嵌改动，拉下来即可编译。
+> `main` 是**成品分支**，已包含全部内置改动，拉下来即可编译。
 
 > [!IMPORTANT]
 > **衍生项目与开源协议声明（GNU GPL v3.0）**

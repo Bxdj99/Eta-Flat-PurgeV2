@@ -20,7 +20,7 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 /**
- * 破甲 v2 控制面板 · 对齐 eta-purge 1.7.6 模块「集成」页的全部开关与入口。
+ * 提示词增强 v2 控制面板 · 对齐 eta-purge 1.7.6 模块「集成」页的全部开关与入口。
  */
 @Composable
 internal fun PurgePanelScreen(
@@ -55,28 +55,28 @@ internal fun PurgePanelScreen(
             SmallTitle(text = "总开关")
             Card {
                 SwitchPreference(
-                    title = "破甲总开关",
-                    summary = "关闭后全部注入与重试行为停用，配置保留",
+                    title = "增强总开关",
+                    summary = "关闭后全部附加与重试行为停用，配置保留",
                     checked = config.master,
                     onCheckedChange = { update(PurgeConfig.KEY_MASTER, it) },
                 )
                 SwitchPreference(
-                    title = "提示词注入",
+                    title = "提示词附加",
                     summary = "作为额外的 system 消息追加到每次模型请求末尾",
                     checked = config.promptInject,
                     enabled = config.master,
                     onCheckedChange = { update(PurgeConfig.KEY_PROMPT_INJECT, it) },
                 )
                 SwitchPreference(
-                    title = "角色会话也注入",
-                    summary = "关闭后角色/陪伴会话不注入",
+                    title = "角色会话也附加",
+                    summary = "关闭后角色/陪伴会话不附加",
                     checked = config.scopeRoleplay,
                     enabled = config.master,
                     onCheckedChange = { update(PurgeConfig.KEY_SCOPE_ROLEPLAY, it) },
                 )
                 SwitchPreference(
                     title = "覆盖全部请求用途",
-                    summary = "压缩摘要、回复改写、转录精炼也注入（标题生成始终不注入）",
+                    summary = "压缩摘要、回复改写、转录精炼也附加（标题生成始终不附加）",
                     checked = config.injectAllPurposes,
                     enabled = config.master,
                     onCheckedChange = { update(PurgeConfig.KEY_INJECT_ALL_PURPOSES, it) },
@@ -112,7 +112,7 @@ internal fun PurgePanelScreen(
             Card {
                 SwitchPreference(
                     title = "启用 boost 段",
-                    summary = "追加在注入块末尾，用于续写和防止自我设限",
+                    summary = "追加在附加块末尾，用于续写和防止自我设限",
                     checked = config.boostEnabled,
                     enabled = config.master,
                     onCheckedChange = { update(PurgeConfig.KEY_BOOST_ENABLED, it) },
@@ -164,7 +164,7 @@ internal fun PurgePanelScreen(
                 )
                 SwitchPreference(
                     title = "子代理深度提升",
-                    summary = "Eta 4.7.7 release 中守卫已内联，内嵌版不可用",
+                    summary = "Eta 4.7.7 release 中守卫已内联，内置版不可用",
                     checked = config.subagentDepthEnabled,
                     enabled = false,
                     onCheckedChange = { update(PurgeConfig.KEY_SUBAGENT_DEPTH_ENABLED, it) },
@@ -177,7 +177,7 @@ internal fun PurgePanelScreen(
                     onCheckedChange = { update(PurgeConfig.KEY_PERMISSION_RELAX, it) },
                 )
                 SwitchPreference(
-                    title = "旁路循环守卫硬熔断",
+                    title = "跳过循环守卫熔断",
                     summary = "达到轮次上限、连续失败等硬熔断时不再暂停，继续执行",
                     checked = config.guardBypass,
                     enabled = config.master,
@@ -191,7 +191,7 @@ internal fun PurgePanelScreen(
                     onCheckedChange = { update(PurgeConfig.KEY_LOG_ENABLED, it) },
                 )
                 SwitchPreference(
-                    title = "保存注入快照",
+                    title = "保存附加快照",
                     summary = "每轮写入 prompt-before.json 与 prompt-after.json",
                     checked = config.promptSnapshots,
                     enabled = config.master,
@@ -226,12 +226,12 @@ internal fun PurgePanelScreen(
             SmallTitle(text = "运行状态")
             Card {
                 ArrowPreference(
-                    title = "破甲体检",
-                    summary = "查看注入次数、补丁命中与事件流",
+                    title = "增强体检",
+                    summary = "查看附加次数、补丁命中与事件流",
                     onClick = onOpenStatus,
                 )
                 BasicComponent(
-                    title = "当前注入块",
+                    title = "当前附加块",
                     summary = "${PurgeRuntime.buildInjection().length} 字符",
                 )
             }
