@@ -2,8 +2,8 @@
 
 
 > [!WARNING]
-> **本分支已迁移到新仓库**：<https://github.com/Bxdj99/Eta-Flat-Allin-Purge>（默认分支 `main`）。
-> 这里只保留旧快照，后续改动都在新仓库。**请到新仓库拉代码/编译**，本仓库其他分支（por66/por72/por-on-341）与本项目无关。
+> **本分支已迁移到新仓库**：<https://github.com/Bxdj99/Eta-Flat-PurgeV2>（默认分支 `main`，含破甲 v2 内嵌）。
+> 破甲 v2 说明见仓库内 `docs/PURGE-V2.md`。旧仓库 Eta-Flat-Allin-Purge 与旧 4.7.7 分支已废弃。
 
 > [!TIP]
 > **只想编译出包？直接看 [BUILD.md](BUILD.md)** —— 环境要求（JDK 25 / SDK 37）、三条命令、签名与常见报错都在里面。
