@@ -338,6 +338,8 @@ internal class AgentRuntimeRunExecutor(
             val subagentAllowed = {
                 request.config.subagentTools && currentPermissions().subagentTools
             }
+            val roundBudget = Prefs.roundBudget()
+            val normalLoopGuardConfig = roundBudget.toNormalLoopGuardConfig()
             val subagentExecutor = SubagentExecutor(
                 conversationKey = browserKey,
                 parentController = runController,
@@ -363,6 +365,7 @@ internal class AgentRuntimeRunExecutor(
                         checkpointRecorder,
                     )
                 },
+                loopGuardConfig = normalLoopGuardConfig,
             )
             val scheduledToolExecutor = ScheduledTaskToolExecutor(
                 context = appContext,
@@ -534,6 +537,8 @@ internal class AgentRuntimeRunExecutor(
                     executionContext = executor.terminalExecutionContext,
                     baseExtraSystemContext = baseExtraSystemContext,
                     deviceProfile = AgentDeviceProfile.current(),
+                    maxCycles = roundBudget.effectiveOrchestratorMaxCycles,
+                    executorGuardConfig = roundBudget.toExecutorLoopGuardConfig(),
                     onParentEvent = { orchestratorEvent ->
                         timing.accept(orchestratorEvent)
                         acceptEvent(
@@ -576,7 +581,13 @@ internal class AgentRuntimeRunExecutor(
             }
             val effectiveExtraSystemContext = listOfNotNull(
                 baseExtraSystemContext.takeIf { it.isNotBlank() },
-                if (orchestratorActive) OrchestratorPlannerPolicy.buildPlannerSystemGuidance() else null,
+                if (orchestratorActive) {
+                    OrchestratorPlannerPolicy.buildPlannerSystemGuidance(
+                        maxCycles = roundBudget.effectiveOrchestratorMaxCycles,
+                    )
+                } else {
+                    null
+                },
             ).joinToString("\n\n")
             val completedResponse = AgentModelClient.complete(
                 config = request.config,
@@ -605,6 +616,7 @@ internal class AgentRuntimeRunExecutor(
                 deviceProfile = AgentDeviceProfile.current(),
                 toolFilter = effectiveToolFilter,
                 toolExecutor = effectiveToolExecutor,
+                loopGuardConfig = normalLoopGuardConfig,
                 images = request.images,
                 history = request.history,
                 runController = runController,

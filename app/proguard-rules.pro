@@ -86,3 +86,7 @@
 -keep class io.github.mangi.eta.agent.inspect.AppInspectCalibrationProbe {
     *;
 }
+-keep class io.github.mangi.eta.agent.inspect.MuseInspectProbe { *; }
+-keep class io.github.mangi.eta.hook.bridge.** { *; }
+-keep class com.google.mlkit.** { *; }
+-dontwarn com.google.mlkit.**

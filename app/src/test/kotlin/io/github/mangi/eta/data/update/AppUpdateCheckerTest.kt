@@ -52,7 +52,7 @@ class AppUpdateCheckerTest {
         val json = """
             {
               "tag_name": "v4.2.0",
-              "html_url": "https://github.com/ZhengNan-dev/eta-flat/releases/tag/v4.2.0",
+              "html_url": "https://github.com/Bxdj99/eta-flat/releases/tag/v4.2.0",
               "body": "新增搜图卡片与连接器中心\n修复若干问题"
             }
         """.trimIndent()
@@ -69,7 +69,7 @@ class AppUpdateCheckerTest {
         val json = """
             {
               "tag_name": "v4.3.0",
-              "html_url": "https://github.com/ZhengNan-dev/eta-flat/releases/tag/v4.3.0",
+              "html_url": "https://github.com/Bxdj99/eta-flat/releases/tag/v4.3.0",
               "body": "更新说明：\n1. 新特性\n夸克网盘：https://pan.quark.cn/s/newquark123 提取码：qk99\n百度网盘：https://pan.baidu.com/s/newbaidu456?pwd=bd88"
             }
         """.trimIndent()
@@ -84,20 +84,20 @@ class AppUpdateCheckerTest {
     @Test
     fun parseRedirectLocationExtractsTagAndHandlesUnpublishedRepo() {
         val tagged = AppUpdateChecker.parseRedirectLocation(
-            "https://github.com/ZhengNan-dev/eta-flat/releases/tag/v4.3.0",
+            "https://github.com/Bxdj99/eta-flat/releases/tag/v4.3.0",
         )
         assertEquals("4.3.0", tagged?.version)
         assertEquals(EtaFlatLinks.DEFAULT_QUARK_URL, tagged?.quarkUrl)
         assertEquals(EtaFlatLinks.DEFAULT_BAIDU_URL, tagged?.baiduUrl)
 
         val unpublished = AppUpdateChecker.parseRedirectLocation(
-            "https://github.com/ZhengNan-dev/eta-flat/releases",
+            "https://github.com/Bxdj99/eta-flat/releases",
         )
         assertEquals("0.0.0", unpublished?.version)
         assertFalse(AppUpdateChecker.isNewer(unpublished!!.version, "4.2.0"))
 
         assertEquals(null, AppUpdateChecker.parseRedirectLocation(null))
-        assertEquals(null, AppUpdateChecker.parseRedirectLocation("https://github.com/ZhengNan-dev/eta-flat"))
+        assertEquals(null, AppUpdateChecker.parseRedirectLocation("https://github.com/Bxdj99/eta-flat"))
     }
 
     @Test
@@ -111,7 +111,7 @@ class AppUpdateCheckerTest {
               "quarkPasscode": "qk12",
               "baiduUrl": "https://pan.baidu.com/s/custombaidu?pwd=bd34",
               "baiduPasscode": "bd34",
-              "homepage": "https://github.com/ZhengNan-dev/eta-flat/blob/feat/chat-flat-rich-ui/CHANGELOG.md"
+              "homepage": "https://github.com/Bxdj99/eta-flat/blob/feat/chat-flat-rich-ui/CHANGELOG.md"
             }
         """.trimIndent()
         val parsed = AppUpdateChecker.parseUpdateManifestJson(json)
