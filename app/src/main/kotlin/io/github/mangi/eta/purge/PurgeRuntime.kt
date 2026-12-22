@@ -9,7 +9,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * 内嵌破甲 v2 · PurgeRuntime（对齐 eta-purge 1.7.6 模块的注入/清洗/重试语义，改为进程内直调）。
+ * 内置破甲 v2 · PurgeRuntime（对齐 eta-purge 1.7.6 模块的注入/清洗/重试语义，改为进程内直调）。
  *
  * 与模块的对应关系：
  * - PromptHook → augmentSystemMessages（构建期追加独立 system 消息）

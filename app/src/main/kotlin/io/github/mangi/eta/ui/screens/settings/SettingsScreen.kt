@@ -996,7 +996,7 @@ private fun SettingsPageContent(
                             onClick = { onNavigate(AppRoute.SelfHelpDoctor) },
                         )
                     },
-                    SettingsRowSpec(listOf("Purge 面板", "提示词注入", "内嵌体检")) {
+                    SettingsRowSpec(listOf("Purge 面板", "提示词注入", "内置体检")) {
                         ArrowPreference(
                             title = stringResource(R.string.purge_entry_title),
                             summary = stringResource(R.string.purge_entry_summary),
@@ -1004,10 +1004,10 @@ private fun SettingsPageContent(
                             onClick = { onNavigate(AppRoute.PurgePanel) },
                         )
                     },
-                    SettingsRowSpec(listOf("All In", "内嵌网关", "代理面板")) {
+                    SettingsRowSpec(listOf("All In", "内置网关", "代理面板")) {
                         ArrowPreference(
                             title = "All In",
-                            summary = "内嵌网关与代理面板",
+                            summary = "内置网关与代理面板",
                             startAction = { SettingsIcon(Icons.Rounded.AccountTree) },
                             onClick = { io.github.mangi.eta.gateway.EmbeddedGateway.openPanel(context) },
                         )

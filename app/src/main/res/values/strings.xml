@@ -1704,7 +1704,7 @@
   <string name="photo_picker_fallback_action">Use Fallback Picker</string>
   <string name="tile_gateway_label">All In 网关</string>
 
-  <!-- ===== ETA-purge 内嵌版面板 ===== -->
+  <!-- ===== ETA-purge 内置版面板 ===== -->
   <string name="purge_section_title">破甲</string>
   <string name="purge_entry_title">破甲</string>
   <string name="purge_entry_summary">破甲注入开关、规则方案、场景库与运行体检</string>

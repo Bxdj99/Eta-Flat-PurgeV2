@@ -6,7 +6,7 @@ import android.content.Intent
 import android.widget.Toast
 
 /**
- * 内嵌 All In 网关的启动入口。
+ * 内置 All In 网关的启动入口。
  *
  * All In 1.3.1-test (Build 264) 的代码已合入 Eta 本体，入口 Activity 不挂
  * LAUNCHER。这里用显式 ComponentName 拉起同进程面板，不依赖包可见性，也不读写

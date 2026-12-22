@@ -4,7 +4,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * 内嵌破甲 v2 配置模型（对齐 eta-purge 1.7.6 模块 config.json 的字段名与默认值）。
+ * 内置破甲 v2 配置模型（对齐 eta-purge 1.7.6 模块 config.json 的字段名与默认值）。
  *
  * 字段与模块同名（snake_case 落盘）：
  * - master 总开关
@@ -18,12 +18,12 @@ import java.io.File
  * - continue_retry 空回复/输出上限续写
  * - prefill_guidance 预填充引导
  * - compaction_guard 上下文压缩保护
- * - subagent_depth_enabled 子代理深度提升（内嵌不可用）
+ * - subagent_depth_enabled 子代理深度提升（内置不可用）
  * - permission_relax 运行权限策略放宽
  * - log_enabled 调试日志
  * - inject_all_purposes 覆盖全部请求用途
  * - patch_off 关闭的清洗补丁 id（逗号分隔）
- * 内嵌额外：guardBypass 循环守卫旁路、entryLongPress 长按入口、promptSnapshots 快照。
+ * 内置额外：guardBypass 循环守卫旁路、entryLongPress 长按入口、promptSnapshots 快照。
  */
 internal data class PurgeConfig(
     val master: Boolean = true,

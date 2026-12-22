@@ -49,7 +49,7 @@ internal object OpenAiRequestMessages {
                 }
             }
         }
-        // ETA-purge 内嵌版：提示词前置注入（仅 CHAT；标题/压缩等辅助请求不注入，异常静默回退原数组）
+        // ETA-purge 内置版：提示词前置注入（仅 CHAT；标题/压缩等辅助请求不注入，异常静默回退原数组）
         return if (PurgeRuntime.allowsPurpose(purpose)) {
             PurgeRuntime.injectChatCompletions(built)
         } else {

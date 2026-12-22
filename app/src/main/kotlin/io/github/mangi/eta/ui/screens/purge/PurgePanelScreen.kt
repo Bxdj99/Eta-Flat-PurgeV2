@@ -164,7 +164,7 @@ internal fun PurgePanelScreen(
                 )
                 SwitchPreference(
                     title = "子代理深度提升",
-                    summary = "Eta 4.7.7 release 中守卫已内联，内嵌版不可用",
+                    summary = "Eta 4.7.7 release 中守卫已内联，内置版不可用",
                     checked = config.subagentDepthEnabled,
                     enabled = false,
                     onCheckedChange = { update(PurgeConfig.KEY_SUBAGENT_DEPTH_ENABLED, it) },

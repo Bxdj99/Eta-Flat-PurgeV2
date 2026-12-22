@@ -35,7 +35,7 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         AppStrings.init(this)
         CrashReportStore.install(this)
         Prefs.initLocal(this)
-        // ETA-purge 内嵌版：解压 assets/eta_purge 到私有目录（失败仅记日志，不影响启动）
+        // ETA-purge 内置版：解压 assets/eta_purge 到私有目录（失败仅记日志，不影响启动）
         runCatching { PurgeRuntime.install(this) }
             .onFailure { android.util.Log.w("EtaPurge", "install failed", it) }
         if (!AppProcessPolicy.shouldInitializeFullRuntime(Application.getProcessName(), packageName)) {
