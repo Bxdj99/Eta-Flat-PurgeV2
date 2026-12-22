@@ -74,7 +74,7 @@
   <string name="character_field_version">角色版本</string>
 
   <string name="character_worldbook_section">世界书</string>
-  <string name="character_worldbook_embedded">内嵌世界书</string>
+  <string name="character_worldbook_embedded">内置世界书</string>
   <plurals name="character_worldbook_entry_count">
     <item quantity="other">%1$d 个条目</item>
   </plurals>
@@ -152,7 +152,7 @@
   <string name="character_import_error_invalid_utf8">角色卡文本编码无效，需要 UTF-8 编码的 JSON 文件。</string>
   <string name="character_import_error_unsupported_spec">暂不支持这份角色卡声明的格式，请导出为 V2 或 V3 角色卡后重试。</string>
   <string name="character_import_error_invalid_png">PNG 文件损坏或结构不完整，请重新下载原始角色卡。</string>
-  <string name="character_import_error_invalid_data">角色卡字段格式无效，请检查名称、文本、开场白及内嵌世界书数据。</string>
+  <string name="character_import_error_invalid_data">角色卡字段格式无效，请检查名称、文本、开场白及内置世界书数据。</string>
 
   <string name="character_rewrite_incomplete">重新生成未完成，已保留原回复。</string>
 

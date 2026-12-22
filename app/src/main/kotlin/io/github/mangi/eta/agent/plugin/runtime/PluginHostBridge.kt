@@ -414,7 +414,7 @@ internal class PluginHostBridge(
 
     private fun validateUrlPermission(url: HttpUrl) {
         if (url.username.isNotEmpty() || url.password.isNotEmpty()) {
-            throw SecurityException("URL 禁止携带内嵌账号凭据")
+            throw SecurityException("URL 禁止携带内置账号凭据")
         }
         if (isLocalOrPrivateHost(url.host)) {
             requirePermission(PluginPermission.NETWORK_LOCAL)

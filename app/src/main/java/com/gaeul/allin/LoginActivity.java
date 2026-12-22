@@ -2506,7 +2506,7 @@ public class LoginActivity extends Activity {
                 + "color:#a5b4fc;font-size:13px;word-break:break-all}</style></head><body>"
                 + "<h3>✅ 已切换到系统浏览器授权</h3>"
                 + "<p>请在刚才打开的浏览器里完成 ChatGPT 登录。这一幕必须在浏览器里做，"
-                + "因为 OpenAI 的登录页有人机验证，App 内嵌网页过不了。</p>"
+                + "因为 OpenAI 的登录页有人机验证，App 内置网页过不了。</p>"
                 + "<div class=\"box\">"
                 + "<b>授权完成后</b><br>"
                 + "浏览器会尝试跳回 <code>localhost:1455</code>。App 已经在监听这个端口，"

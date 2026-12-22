@@ -605,7 +605,7 @@ public class MainActivity extends Activity {
 
         @android.webkit.JavascriptInterface
         public boolean configureBackgroundKeepAlive(String option, boolean enabled) {
-            // 内嵌版：后台保活由 Eta 进程生命周期托管，无可配置项。
+            // 内置版：后台保活由 Eta 进程生命周期托管，无可配置项。
             return false;
         }
 

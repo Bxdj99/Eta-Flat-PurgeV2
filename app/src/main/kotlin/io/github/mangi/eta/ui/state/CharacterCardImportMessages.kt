@@ -35,7 +35,7 @@ internal fun characterCardImportMessage(code: String?): String? = when (code) {
     )
     "CARD_INVALID_DATA" -> AppStrings.get(
         R.string.character_import_error_invalid_data,
-        "角色卡字段格式无效，请检查名称、文本、开场白及内嵌世界书数据。",
+        "角色卡字段格式无效，请检查名称、文本、开场白及内置世界书数据。",
     )
     else -> null
 }

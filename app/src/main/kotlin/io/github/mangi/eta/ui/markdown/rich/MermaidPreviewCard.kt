@@ -54,7 +54,7 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 聊天流内的 Mermaid 预览卡（100% Compose 原生绘制，绝不内嵌 WebView）。
+ * 聊天流内的 Mermaid 预览卡（100% Compose 原生绘制，绝不内置 WebView）。
  *
  * - 支持概览与源码切换、快捷复制、以及唤起独立无模糊全屏 WebView 预览弹窗。
  */

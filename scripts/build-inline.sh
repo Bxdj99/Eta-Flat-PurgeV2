@@ -1,5 +1,5 @@
 #!/bin/bash
-# 内嵌版一键构建脚本（随仓库分发，换机后直接 ./scripts/build-inline.sh :app:assembleCoexist）
+# 内置版一键构建脚本（随仓库分发，换机后直接 ./scripts/build-inline.sh :app:assembleCoexist）
 # 解决：chroot 下 /proc/self/mountinfo 缺 "/" 根条目，Gradle 9.x Files.getFileStore()
 # 抛 "Mount point not found" —— 必须在同进程内先 mount --bind / / 再 exec gradlew。
 set -euo pipefail

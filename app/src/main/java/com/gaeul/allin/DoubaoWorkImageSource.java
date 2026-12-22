@@ -126,11 +126,11 @@ final class DoubaoWorkImageSource {
             configured = proxies == null || proxies.isEmpty() ? null : proxies.get(0);
         }
         if (configured != null && configured.type() != Proxy.Type.DIRECT) {
-            throw new DoubaoWorkAuth.Failure(400, "image_proxy_unsupported", "代理模式下请使用内嵌图片，无法安全校验远程图片目标");
+            throw new DoubaoWorkAuth.Failure(400, "image_proxy_unsupported", "代理模式下请使用内置图片，无法安全校验远程图片目标");
         }
     }
 
     private static DoubaoWorkAuth.Failure blocked() {
-        return new DoubaoWorkAuth.Failure(400, "unsafe_image_url", "远程图片地址不符合安全要求，请提供公网图片地址或内嵌图片");
+        return new DoubaoWorkAuth.Failure(400, "unsafe_image_url", "远程图片地址不符合安全要求，请提供公网图片地址或内置图片");
     }
 }

@@ -112,7 +112,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 全局内嵌视频播放互斥协调器：保证同一时刻只有一个视频卡片占用解码器播放。 */
+/** 全局内置视频播放互斥协调器：保证同一时刻只有一个视频卡片占用解码器播放。 */
 private object ActiveVideoPlaybackCoordinator {
     private val _activeToken = MutableStateFlow<String?>(null)
     val activeToken = _activeToken.asStateFlow()

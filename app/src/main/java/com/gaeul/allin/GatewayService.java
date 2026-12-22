@@ -766,7 +766,7 @@ public class GatewayService extends Service {
     }
 
     private void updateMediaNotification() {
-        // 内嵌版：网关前台服务随 Eta 进程存在，无独立 MediaSession 保活通道。
+        // 内置版：网关前台服务随 Eta 进程存在，无独立 MediaSession 保活通道。
         if (!foreground || disposed) return;
     }
 
@@ -1018,7 +1018,7 @@ public class GatewayService extends Service {
     }
 
     @Override public void onTaskRemoved(Intent rootIntent) {
-        // 内嵌版：任务移除即随 Eta 退出，不排任何拉活闹钟。
+        // 内置版：任务移除即随 Eta 退出，不排任何拉活闹钟。
         super.onTaskRemoved(rootIntent);
     }
 
