@@ -42,6 +42,7 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
             return
         }
         CrashReportStore.checkSystemExitCrash(this)
+        runCatching { io.github.mangi.eta.agent.inspect.MuseInspectProbe.ensure(this) }
         container = AppContainer(this).also(AppContainer::initialize)
         XposedServiceHelper.registerListener(this)
         // 内置 All In 网关随 Eta 进程启动；Eta 被杀网关随之停止，无独立保活。
