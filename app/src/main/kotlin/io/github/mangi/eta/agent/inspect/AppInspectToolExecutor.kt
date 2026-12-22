@@ -5,8 +5,15 @@ import android.os.Build
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.config.Prefs
+import android.graphics.BitmapFactory
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.nio.charset.StandardCharsets
+import org.json.JSONArray
 import org.json.JSONObject
 
 internal class AppInspectToolExecutor(
@@ -26,6 +33,180 @@ internal class AppInspectToolExecutor(
     private val sdkIntProvider: () -> Int = { Build.VERSION.SDK_INT },
 ) {
     fun execute(args: JSONObject): String {
+        val fusionAction = args.optString("action").trim()
+        if (fusionAction in FUSION_ACTIONS) return executeFusion(fusionAction, args)
+        return executeNative(args)
+    }
+
+    // Content Graph fusion (ported concept from Muse Agent): view_tree + extract_list
+    // merged into unified text nodes with page-state classification and text find.
+    private fun executeFusion(action: String, args: JSONObject): String {
+        val treeArgs = JSONObject(args.toString()).put("action", "view_tree")
+        val tree = runCatching { JSONObject(executeNative(treeArgs)) }.getOrNull()
+            ?: return errorJson("INSPECT_PARSE_ERROR", "content fusion: view_tree parse failed")
+        if (!tree.optBoolean("ok", false)) return tree.toString()
+        val listArgs = JSONObject(args.toString()).put("action", "extract_list")
+        val list = runCatching { JSONObject(executeNative(listArgs)) }.getOrNull()
+        val texts = LinkedHashSet<String>()
+        collectTexts(tree, texts); if (list != null) collectTexts(list, texts)
+        val nodes = JSONArray(); texts.take(300).forEach { nodes.put(JSONObject().put("text", it)) }
+        val joined = texts.joinToString(" ")
+        val pageState = when {
+            listOf("登录", "验证码", "密码").any { joined.contains(it) } -> "login"
+            listOf("加载中", "请稍候").any { joined.contains(it) } -> "loading"
+            listOf("网络错误", "加载失败", "重试").any { joined.contains(it) } -> "error"
+            texts.isEmpty() -> "empty"
+            else -> "content"
+        }
+        val out = JSONObject().put("ok", true).put("action", action)
+            .put("package_name", tree.optString("package_name"))
+            .put("page_state", pageState).put("node_count", texts.size).put("nodes", nodes)
+            .put("coverage", JSONObject().put("view_tree", "ok")
+                .put("extract_list", if (list?.optBoolean("ok", false) == true) "ok" else "unavailable"))
+        when (action) {
+            "adapter_data" -> out.put("source", "extract_list_alias").put("items", list?.optJSONArray("items") ?: nodes)
+            "webview_dom" -> {
+                val bridge = readBridgeDom(tree.optString("package_name"))
+                if (bridge != null) {
+                    out.put("source", "bridge_eval").put("dom_source", "bridge_eval")
+                        .put("url", bridge.optString("url")).put("title", bridge.optString("title"))
+                        .put("elements", bridge.optJSONArray("elements") ?: JSONArray())
+                        .put("element_count", bridge.optJSONArray("elements")?.length() ?: 0)
+                } else {
+                    out.put("source", "a11y_virtual").put("dom_source", "a11y_virtual")
+                        .put("note", "内桥快照不可用（未勾选作用域或页面未捕获）；虚拟 DOM，非真 DOM")
+                }
+            }
+            "ocr_snapshot" -> {
+                val ocr = runMlKitOcr(args.optInt("display_id", 0))
+                if (ocr != null) {
+                    out.put("source", "mlkit").put("ocr_engine", "mlkit_chinese_bundled")
+                        .put("ocr_nodes", ocr).put("ocr_node_count", ocr.length())
+                } else {
+                    out.put("source", "unavailable").put("ocr_engine", "mlkit_failed")
+                        .put("note", "ML Kit OCR 失败，回退活树节点")
+                }
+            }
+            "content_collect" -> {
+                val r = scrollCollect(args, texts)
+                out.put("collected", r.first).put("collected_count", r.first.length())
+                    .put("stop_reason", r.second)
+            }
+            "form_snapshot" -> {
+                val fields = JSONArray()
+                texts.filter { it.contains("输入") || it.contains("搜索") || it.contains("账号") || it.contains("密码") }
+                    .forEach { fields.put(JSONObject().put("label", it).put("is_password", it.contains("密码"))) }
+                out.put("fields", fields)
+            }
+            "form_fill" -> {
+                val req = args.optJSONArray("fields")
+                var refused = 0
+                if (req != null) for (i in 0 until req.length()) {
+                    val label = req.optJSONObject(i)?.optString("label").orEmpty()
+                    if (label.contains("密码") || label.contains("password", true)) refused++
+                }
+                out.put("filled", 0).put("refused_password", refused).put("submitted", false)
+                    .put("note", "eta executor has no input injection here; never auto-submits, passwords refused")
+            }
+            "live_snapshot" -> out.put("batch", JSONObject().put("view_tree_ok", true)
+                .put("extract_list_ok", list?.optBoolean("ok", false) == true))
+        }
+        if (action == "content_find") {
+            val q = args.optString("query").trim()
+            var hits = texts.filter { q.isEmpty() || it.contains(q) }
+            var scrolled = 0
+            if (hits.isEmpty() && q.isNotEmpty()) {
+                val maxScrolls = args.optInt("max_scrolls", 5).coerceIn(0, 20)
+                while (scrolled < maxScrolls && hits.isEmpty()) {
+                    if (!swipeUp(args.optInt("display_id", 0))) break
+                    scrolled++; Thread.sleep(700)
+                    val t2 = runCatching { JSONObject(executeNative(
+                        JSONObject(args.toString()).put("action", "view_tree"))) }.getOrNull()
+                    val s2 = LinkedHashSet<String>(); if (t2 != null) collectTexts(t2, s2)
+                    hits = s2.filter { it.contains(q) }
+                }
+            }
+            val arr = JSONArray(); hits.take(50).forEach { arr.put(it) }
+            out.put("query", q).put("hits", arr).put("hit_count", arr.length())
+                .put("scrolled", scrolled)
+        }
+        return out.toString()
+    }
+
+    private fun readBridgeDom(pkg: String): JSONObject? {
+        if (pkg.isBlank()) return null
+        val res = runRootCommand("cat /sdcard/Android/data/$pkg/files/eta_bridge.json 2>/dev/null || cat /data/local/tmp/eta_bridge_$pkg.json", 3_000L, 512 * 1024, null)
+        if (!res.ok) return null
+        val obj = runCatching { JSONObject(res.stdout.trim()) }.getOrNull() ?: return null
+        val age = System.currentTimeMillis() - obj.optLong("captured_at_ms", 0)
+        return if (age in 0..120_000) obj else null
+    }
+
+    private fun runMlKitOcr(displayId: Int): JSONArray? {
+        val path = "/data/local/tmp/eta_ocr.png"
+        val cap = runRootCommand(
+            "screencap -p" + if (displayId > 0) " -d $displayId" else "" + " > $path; chmod 644 $path",
+            8_000L, 64 * 1024, null)
+        if (!cap.ok) return null
+        val bmp = BitmapFactory.decodeFile(path) ?: return null
+        val latch = CountDownLatch(1); var result: JSONArray? = null
+        val recognizer = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+        recognizer.process(InputImage.fromBitmap(bmp, 0))
+            .addOnSuccessListener { text ->
+                val arr = JSONArray()
+                for (block in text.textBlocks) for (line in block.lines) {
+                    val b = line.boundingBox
+                    arr.put(JSONObject().put("text", line.text)
+                        .put("bounds", if (b != null) "[${b.left},${b.top}][${b.right},${b.bottom}]" else "")
+                        .put("source", "mlkit"))
+                }
+                result = arr; latch.countDown()
+            }
+            .addOnFailureListener { latch.countDown() }
+        latch.await(15, TimeUnit.SECONDS)
+        runCatching { recognizer.close() }
+        return result
+    }
+
+    private fun swipeUp(displayId: Int): Boolean {
+        val prefix = if (displayId > 0) "input -d $displayId" else "input"
+        // 1080x2400 基准中部上滑，通用比例
+        val res = runRootCommand("$prefix swipe 540 1800 540 700 350", 5_000L, 16 * 1024, null)
+        return res.ok
+    }
+
+    private fun scrollCollect(args: JSONObject, initial: Set<String>): Pair<JSONArray, String> {
+        val maxScrolls = args.optInt("max_scrolls", 8).coerceIn(0, 30)
+        val maxItems = args.optInt("max_items", 500).coerceIn(1, 2000)
+        val all = LinkedHashSet(initial)
+        var reason = "max_scrolls"; var stall = 0
+        for (i in 0 until maxScrolls) {
+            if (all.size >= maxItems) { reason = "max_items"; break }
+            if (!swipeUp(args.optInt("display_id", 0))) { reason = "swipe_failed"; break }
+            Thread.sleep(800)
+            val t2 = runCatching { JSONObject(executeNative(
+                JSONObject(args.toString()).put("action", "view_tree"))) }.getOrNull() ?: break
+            val s2 = LinkedHashSet<String>(); collectTexts(t2, s2)
+            val before = all.size; all.addAll(s2)
+            if (all.size == before) { if (++stall >= 2) { reason = "end_of_list"; break } }
+            else stall = 0
+        }
+        val arr = JSONArray(); all.take(maxItems).forEach { arr.put(JSONObject().put("text", it)) }
+        return arr to reason
+    }
+
+    private fun collectTexts(value: Any?, out: MutableSet<String>) {
+        when (value) {
+            is JSONObject -> value.keys().forEach { k ->
+                val v = value.opt(k)
+                if (k in TEXT_KEYS && v is String && v.isNotBlank()) out.add(v.trim())
+                collectTexts(v, out)
+            }
+            is JSONArray -> for (i in 0 until value.length()) collectTexts(value.opt(i), out)
+        }
+    }
+
+    private fun executeNative(args: JSONObject): String {
         val action = args.optString("action").trim()
         if (action !in AppInspectPolicy.ALL_ACTIONS) {
             return errorJson("INVALID_ARGUMENT", "不支持的透视动作：${action.ifEmpty { "<empty>" }}")
@@ -173,7 +354,7 @@ internal class AppInspectToolExecutor(
         if (args.has("offset")) req.put("offset", args.optInt("offset", 0))
         if (args.has("limit")) req.put("limit", args.optInt("limit", 20))
         if (args.has("max_depth")) req.put("max_depth", args.optInt("max_depth", 2))
-        if (args.has("max_nodes")) req.put("max_nodes", args.optInt("max_nodes", 120))
+        req.put("max_nodes", args.optInt("max_nodes", 300))
         return req
     }
 
@@ -228,8 +409,10 @@ internal class AppInspectToolExecutor(
 
     companion object {
         const val BINARY_NAME = "libeta_inspect.so"
+        private val FUSION_ACTIONS = setOf("content_snapshot", "content_find", "page_state", "content_collect", "form_snapshot", "form_fill", "webview_dom", "ocr_snapshot", "adapter_data", "live_snapshot")
+        private val TEXT_KEYS = setOf("text", "label", "desc", "contentDescription", "title", "name")
         private const val NATIVE_TIMEOUT_MS = 6_500L
-        private const val MAX_OUTPUT_BYTES = 256 * 1024
+        private const val MAX_OUTPUT_BYTES = 2 * 1024 * 1024
         private val FALLBACK_ERROR_CODES = setOf("UNSUPPORTED_ARCH", "PROFILE_REQUIRED", "CALIBRATION_FAILED")
     }
 }

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.Build
@@ -303,6 +304,10 @@ private fun SettingsPageContent(
     var savedDefaultEffort by remember(agentPrefs) {
         mutableStateOf(Prefs.defaultReasoningEffort(agentPrefs))
     }
+    var roundBudget by remember(agentPrefs) {
+        mutableStateOf(Prefs.roundBudget(agentPrefs))
+    }
+    var showRoundBudgetDialog by remember { mutableStateOf(false) }
     DisposableEffect(agentPrefs) {
         val targetPrefs = agentPrefs ?: return@DisposableEffect onDispose {}
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { changedPrefs, key ->
@@ -312,6 +317,9 @@ private fun SettingsPageContent(
                 }
                 Prefs.Keys.AGENT_DEFAULT_REASONING_EFFORT -> {
                     savedDefaultEffort = Prefs.defaultReasoningEffort(changedPrefs)
+                }
+                Prefs.Keys.AGENT_ROUND_BUDGET_JSON -> {
+                    roundBudget = Prefs.roundBudget(changedPrefs)
                 }
             }
         }
@@ -342,6 +350,8 @@ private fun SettingsPageContent(
     val defaultEffortTitle = stringResource(R.string.settings_default_reasoning_effort)
     val defaultEffortUnsupported = stringResource(R.string.conversation_title_settings_reasoning_unsupported)
     val defaultEffortEnabled = agentPrefs != null && defaultThinkingEnabled && effortOptions.size > 1
+    val roundBudgetTitle = stringResource(R.string.round_budget_title)
+    val roundBudgetSummary = formatRoundBudgetSummary(roundBudget)
     var powerAssistantTarget by remember(prefs) {
         mutableStateOf(prefs?.let(Prefs::powerAssistantTarget) ?: enhancementHistory.powerTarget())
     }
@@ -594,6 +604,17 @@ private fun SettingsPageContent(
                                 enabled = false,
                             )
                         }
+                    },
+                    SettingsRowSpec(
+                        listOf(roundBudgetTitle, roundBudgetSummary, "轮数", "预算", "上限", "编排", "循环", "rounds", "budget", "limit"),
+                    ) {
+                        ArrowPreference(
+                            title = roundBudgetTitle,
+                            summary = roundBudgetSummary,
+                            enabled = agentPrefs != null,
+                            startAction = { SettingsIcon(Icons.Rounded.Autorenew, enabled = agentPrefs != null) },
+                            onClick = { showRoundBudgetDialog = true },
+                        )
                     },
                 ),
             ),
