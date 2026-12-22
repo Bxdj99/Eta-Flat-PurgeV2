@@ -251,6 +251,10 @@ dependencies {
     // Coroutines：显式引入，避免依赖传递版本不确定
     implementation(libs.kotlinx.coroutines.android)
 
+    // ===== All In 内置网关依赖（1.3.15）=====
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
+    implementation("com.github.luben:zstd-jni:1.5.7-28@aar")
+
     testImplementation(libs.junit)
     testImplementation(libs.json)
     testImplementation(libs.room.testing)

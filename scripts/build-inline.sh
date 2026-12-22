@@ -10,6 +10,11 @@ cd "$PROJECT_ROOT"
 # 修根挂载条目（失败不致命，有些环境根条目本就存在）
 mount --bind / / 2>/dev/null || true
 
+# 编译前同步三个镜像仓库（Bxdj99/eta-flat、All-in、eta-purge）。SKIP_SYNC=1 可跳过。
+if [ "${SKIP_SYNC:-0}" != "1" ] && [ -f scripts/sync_mirrors.py ] && command -v python3 >/dev/null 2>&1; then
+    python3 scripts/sync_mirrors.py || echo "[build] 镜像同步失败，继续用当前源码编译"
+fi
+
 # SDK 路径：优先 local.properties，其次环境变量，最后探测常见位置
 if [ ! -f local.properties ]; then
     for sdk in /workspace/android-sdk /opt/android-sdk "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" /usr/lib/android-sdk; do

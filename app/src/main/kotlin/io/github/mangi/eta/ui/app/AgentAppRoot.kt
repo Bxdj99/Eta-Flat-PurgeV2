@@ -71,7 +71,6 @@ import io.github.mangi.eta.ui.screens.purge.PurgePanelScreen
 import io.github.mangi.eta.ui.screens.purge.PurgePatchesScreen
 import io.github.mangi.eta.ui.screens.purge.PurgeStatusScreen
 import io.github.mangi.eta.ui.screens.settings.SettingsScreen
-import io.github.mangi.eta.ui.components.AppUpdateDialog
 import io.github.mangi.eta.ui.components.ChatImagePreviewHost
 import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
@@ -1485,34 +1484,6 @@ fun AgentAppRoot(
             )
         }
     }
-
-    val activeStartupUpdate = startupUpdateRelease ?: retainedStartupUpdate
-    AppUpdateDialog(
-        show = startupUpdateRelease != null,
-        release = activeStartupUpdate,
-        currentVersionName = BuildConfig.VERSION_NAME,
-        isStartupPrompt = true,
-        backdrop = sceneBackdrop,
-        onDismiss = { startupUpdateRelease = null },
-        onDismissFinished = { if (startupUpdateRelease == null) retainedStartupUpdate = null },
-        onIgnoreVersion = AppUpdateManager::dismissUpdate,
-        onOpenUrl = { url ->
-            runCatching {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            }.onFailure {
-                Toast.makeText(
-                    context.applicationContext,
-                    resources.getString(R.string.about_open_url_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            }
-        },
-        onCopyPasscode = { label, code, toastMsg ->
-            context.getSystemService(ClipboardManager::class.java)
-                ?.setPrimaryClip(ClipData.newPlainText(label, code))
-            Toast.makeText(context.applicationContext, toastMsg, Toast.LENGTH_SHORT).show()
-        },
-    )
 
     val activeEditor = projectEditorRequest
     ProjectEditorSheet(
