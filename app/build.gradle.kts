@@ -201,7 +201,6 @@ androidComponents {
 }
 
 dependencies {
-    implementation(libs.mlkit.text.recognition.chinese)
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
     implementation(libs.jsoup)
     implementation(libs.mlkit.text.recognition.chinese)

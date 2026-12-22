@@ -25,6 +25,9 @@ cd eta-flat
 ./scripts/build-inline.sh :app:assembleCoexist     # 首次会联网拉依赖
 ```
 
+脚本会先自动执行 `scripts/sync_mirrors.py`：拉三个镜像仓库（Bxdj99/eta-flat、Bxdj99/All-in、Bxdj99/eta-purge），
+有新提交就做三方合并并自动提交，再开始编译；镜像没更新时几秒就过。`SKIP_SYNC=1 ./scripts/build-inline.sh ...` 可跳过同步。
+
 脚本会自动探测 JDK / SDK；也可手动指定：
 
 ```bash
@@ -32,7 +35,7 @@ export JAVA_HOME=/你的/jdk-25
 export ANDROID_HOME=/你的/Android/Sdk
 ```
 
-产物：`app/build/outputs/apk/coexist/Eta-v4.7.9-coexist.apk`
+产物：`app/build/outputs/apk/coexist/Eta-v4.7.10-coexist.apk`
 
 变体：
 
@@ -131,9 +134,9 @@ for l in open(p).read().splitlines()[-6:]:
 
 ---
 
-## 六、更新与合并上游
+## 六、更新与合并上游（自动）
 
-### 上游地址
+### 上游地址（三个镜像仓库）
 
 | 项目 | 地址 |
 |---|---|
@@ -141,15 +144,28 @@ for l in open(p).read().splitlines()[-6:]:
 | All In | `https://github.com/Bxdj99/All-in`（分支 `main`） |
 | eta-purge | `https://github.com/Bxdj99/eta-purge`（分支 `main`） |
 
-### 首次配置 remote
+**每次 `./scripts/build-inline.sh` 都会先调用 `scripts/sync_mirrors.py`**：
+1. `git fetch` 三个镜像的 `main`，与 `.mirror-state.json` 里记录的「上次同步的 commit」对比；
+2. 有新提交 → 以旧提交为基线做三方合并（规则见下）；无新提交直接返回；
+3. 有改动时自动 `git add -A` + `git commit`（`sync: 镜像同步 ...`），再开始编译。
+
+手动跑：`python3 scripts/sync_mirrors.py`（加 `--dry` 只看有没有新提交，不改文件）。
+
+合并规则（写死在脚本里）：
+
+| 组件 | 范围 | 冲突处理 |
+|---|---|---|
+| eta-flat | 全仓 | 已知文件（README、strings*.xml、SettingsScreen、AgentAppRoot/AppShell、AppRoute、EtaApp、AgentLoop、AgentPromptBuilder）冲突块取 **ours**；`app/build.gradle.kts` 冲突取 **theirs**（拿上游新依赖）再抄回 ours 的 versionCode/versionName；我们主动删过的文件（AppUpdateManager/Checker/Dialog 及其测试）不复活 |
+| all-in | `app/src/main/java/com/gaeul/allin/`、`app/src/main/java/fi/`、`app/src/main/assets/` | 提交里冲突取 **ours**；`AI_NEVER` 名单里的 14 个保活/自更新类即使上游还有也不取；上游新增文件照收 |
+| eta-purge | `assets/patches.json`、`assets/default_prompt.txt` → `assets/eta_purge/` | 直接覆盖 |
+
+> 同步完如果编译报错（上游改了被我们 patch 过的方法签名之类），按报错手工修，修完提交即可；`.mirror-state.json` 已经记下新镜像 commit，下次不会重复合。
+
+### 手动方式（应急，可选）
 
 ```bash
-cd eta-flat
-git remote add origin https://github.com/Bxdj99/eta-flat.git   # 若还没有
-git remote -v
+git remote add origin https://github.com/Bxdj99/eta-flat.git
 ```
-
-### 拉取并合并 Eta Flat 上游
 
 ```bash
 git checkout main
