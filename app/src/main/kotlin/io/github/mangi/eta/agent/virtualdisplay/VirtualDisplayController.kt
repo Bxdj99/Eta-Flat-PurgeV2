@@ -62,6 +62,19 @@ internal object VirtualDisplayController {
     val snapshots: StateFlow<VirtualDisplaySnapshot> = mutableSnapshots.asStateFlow()
 
     private val frameSequenceGenerator = AtomicLong(0L)
+    private val rawFrameCounter = AtomicLong(0L)
+
+    /** ImageReader 原始收帧总数（未节流），供 VD_TEST 采样算真实 frame_fps。 */
+    fun rawFrameCount(): Long = rawFrameCounter.get()
+
+    /** 主屏最高刷新率（跟随目标，最高 144Hz）；不用瞬时值，息屏/静止时主屏会降到 60。 */
+    fun mainDisplayRefreshRate(context: Context): Float {
+        val dm = context.applicationContext.getSystemService(DisplayManager::class.java)
+        val display = dm?.getDisplay(Display.DEFAULT_DISPLAY) ?: return 60f
+        val maxMode = display.supportedModes.maxOfOrNull { it.refreshRate } ?: 0f
+        val rate = maxOf(maxMode, display.refreshRate)
+        return if (rate > 0f) rate.coerceAtMost(144f) else 60f
+    }
     private val touchSequenceGenerator = AtomicLong(0L)
 
     @Volatile
@@ -126,6 +139,7 @@ internal object VirtualDisplayController {
             var accepted = false
             try {
                 val (width, height, densityDpi) = resolvePhysicalDisplayMetrics(appContext)
+                val requestedRefreshRate = mainDisplayRefreshRate(appContext)
                 frameWorker.start()
                 val frames = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
                 reader = frames
@@ -134,6 +148,7 @@ internal object VirtualDisplayController {
                 if (rootAvailable()) {
                     rootBridge = RootVirtualDisplayBridge.create(
                         appContext, frames.surface, width, height, densityDpi, rootAvailable,
+                        requestedRefreshRate,
                     ) { process ->
                         val ownsSession = synchronized(lock) {
                             sessionState.isCurrent(token) && displayResources?.bridge?.process === process
@@ -144,7 +159,7 @@ internal object VirtualDisplayController {
                 val id = rootBridge?.displayId ?: run {
                     if (EtaApp.serviceInstance == null) return null
                     inProcessDisplay = tryCreateInProcessVirtualDisplay(
-                        appContext, frames.surface, width, height, densityDpi,
+                        appContext, frames.surface, width, height, densityDpi, requestedRefreshRate,
                     )
                     inProcessDisplay?.display?.displayId ?: return null
                 }
@@ -181,10 +196,11 @@ internal object VirtualDisplayController {
                         displayId = id,
                         width = width,
                         height = height,
+                        requestedRefreshRate = requestedRefreshRate,
                     )
                     accepted = true
                 }
-                AndroidAgentLogger.info("Virtual display ready: displayId=$id size=${width}x$height")
+                AndroidAgentLogger.info("Virtual display ready: displayId=$id size=${width}x$height requestedRefreshRate=$requestedRefreshRate")
                 return id
             } catch (exception: Exception) {
                 AndroidAgentLogger.warn("Virtual display creation failed: type=${exception.safeLogType()}")
@@ -638,6 +654,7 @@ internal object VirtualDisplayController {
             null
         } ?: return
 
+        rawFrameCounter.incrementAndGet()
         try {
             val now = SystemClock.elapsedRealtime()
             val minIntervalMs = if (highFrequencyPreview) 30L else 160L
@@ -740,11 +757,12 @@ internal object VirtualDisplayController {
         width: Int,
         height: Int,
         densityDpi: Int,
+        requestedRefreshRate: Float = 0f,
     ): VirtualDisplay? = runCatching {
         runCatching { HiddenApiBypass.addHiddenApiExemptions("Landroid/hardware/display/") }
         val dm = appContext.getSystemService(DisplayManager::class.java) ?: return@runCatching null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            createVirtualDisplayApi34(dm, surface, width, height, densityDpi)
+            createVirtualDisplayApi34(dm, surface, width, height, densityDpi, requestedRefreshRate)
         } else {
             dm.createVirtualDisplay(
                 CanvasRoutingPolicy.VIRTUAL_DISPLAY_NAME,
@@ -765,8 +783,9 @@ internal object VirtualDisplayController {
         width: Int,
         height: Int,
         densityDpi: Int,
+        requestedRefreshRate: Float = 0f,
     ): VirtualDisplay? {
-        val config = VirtualDisplayConfig.Builder(
+        val builder = VirtualDisplayConfig.Builder(
             CanvasRoutingPolicy.VIRTUAL_DISPLAY_NAME,
             width,
             height,
@@ -774,7 +793,8 @@ internal object VirtualDisplayController {
         )
             .setSurface(surface)
             .setFlags(CanvasRoutingPolicy.TRUSTED_INTERACTIVE_FLAGS)
-            .build()
+        if (requestedRefreshRate > 0f) builder.setRequestedRefreshRate(requestedRefreshRate)
+        val config = builder.build()
         return dm.createVirtualDisplay(config)
     }
 

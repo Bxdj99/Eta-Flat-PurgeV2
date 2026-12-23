@@ -205,8 +205,8 @@ def sync_eta_flat(old_sha, new_sha):
         if o is None and p in EF_OUR_DELETED:
             continue            # 我们主动删的，别复活
         if t is None:
-            # 上游删了该文件：我们没改过才删
-            if o is not None and o == b:
+            # 镜像里删了该文件 → 主仓库跟着删（不管主仓库改没改过，镜像为准）
+            if b is not None and o is not None:
                 delete_file(p); changed += 1
             continue
         if o is None:
@@ -257,7 +257,8 @@ def sync_all_in(old_sha, new_sha):
         if o is None:
             continue   # 我们删了 → 保持删除
         if t is None:
-            if b is not None and o == b:
+            # 镜像删了 → 主仓库跟着删
+            if b is not None and o is not None:
                 delete_file(p); changed += 1
             continue
         if b is None:
