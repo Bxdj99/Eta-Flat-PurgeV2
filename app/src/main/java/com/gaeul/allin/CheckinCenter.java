@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Daily per-account check-ins. Durable intent precedes a claim; unknown claims are never replayed that day. */
 final class CheckinCenter implements AutoCloseable {
-    static final List<String> SUPPORTED = Collections.unmodifiableList(Arrays.asList("workbuddy", "workbuddy-ai", "minimax-code", "raccoon", "loomy", "trae-cn", "zcode", QoderCheckin.PROVIDER));
+    static final List<String> SUPPORTED = Collections.unmodifiableList(Arrays.asList("workbuddy", "minimax-code", "raccoon", "loomy", "trae-cn", "zcode", QoderCheckin.PROVIDER));
     interface Host {
         Object lock(); JSONObject config(); boolean save(JSONObject next); boolean retired();
         default long accountEpoch(String provider,String id){return 0;}
@@ -90,7 +90,7 @@ final class CheckinCenter implements AutoCloseable {
         if(!SUPPORTED.contains(provider)||a==null||a.optString("id").isEmpty())return false;
         if("api".equals(a.optString("type")))return false;
         if(QoderCheckin.PROVIDER.equals(provider))return QoderCheckin.eligible(a);
-        if("workbuddy".equals(provider)||"workbuddy-ai".equals(provider))return WorkBuddyCheckin.eligible(provider,a);
+        if("workbuddy".equals(provider))return WorkBuddyAllowance.eligible(a) && !a.optString("access",a.optString("token","")).isEmpty();
         if("minimax-code".equals(provider))return !a.optString("access",a.optString("token","")).isEmpty();
         if("zcode".equals(provider))return !a.optString("jwt",a.optString("giftJwt","")).isEmpty();
         return !a.optString("token",a.optString("access","")).isEmpty();
@@ -241,7 +241,7 @@ final class CheckinCenter implements AutoCloseable {
                     String outcome="idle";
                     if(r!=null&&fingerprint(a).equals(r.optString("fingerprint"))&&(QoderCheckin.PROVIDER.equals(provider) ? qoderVisible(r,now) : day(now).equals(r.optString("day")))) {
                         r=normalized(provider,r);outcome=r.optString("outcome","unknown");boolean isActive; synchronized(active){isActive=active.contains(key(provider,id));}if("running".equals(outcome)&&!isActive)outcome="unknown";
-                        for(String field:new String[]{"message","credit","unit","streak","at","nextAt","automatic","phase","claimPossible","reasonCode","exceptionType","httpStatus","businessCode","retryBlocked","verified","dailyQuota","evidenceType","pagesRead","billsRead","rowsRead","coverageComplete","actionAt","actionAutomatic","confirmedAt","campaignId","campaignEnd","dailyStatus","dailyQueryOutcome","dailyNextAt"})if(r.has(field))row.put(field,r.opt(field));
+                        for(String field:new String[]{"message","credit","unit","streak","at","nextAt","automatic","phase","claimPossible","reasonCode","exceptionType","httpStatus","businessCode","retryBlocked","verified","dailyQuota","evidenceType","pagesRead","billsRead","rowsRead","coverageComplete","actionAt","actionAutomatic","confirmedAt","campaignId","campaignEnd","dailyStatus","dailyQueryOutcome","dailyNextAt","actionUrl"})if(r.has(field))row.put(field,r.opt(field));
                     }
                     if(!supports){outcome="unsupported";row.put("message",SUPPORTED.contains(provider)?"此账号凭据不支持签到":"供应商没有已接入的签到接口");}
                     row.put("outcome",outcome);if(!row.has("message"))row.put("message",label(outcome));if(!"zcode".equals(provider)&&!QoderCheckin.PROVIDER.equals(provider)){if(supports)ready++;if(confirmed(row))complete++;else if("available".equals(outcome)&&supports)available++;}rows.put(row);
@@ -408,11 +408,7 @@ final class CheckinCenter implements AutoCloseable {
                 .put("fingerprint",result.optString("fingerprint",fp));
         for(String field:new String[]{"outcome","verified","reused","actionAt","actionAutomatic","at"})if(result.has(field))r.put(field,result.opt(field));
         String note;
-        if(("workbuddy".equals(provider)||"workbuddy-ai".equals(provider)) && confirmed(result)
-                && !result.optBoolean("reused") && result.opt("credit") instanceof Number) {
-            String amount=java.math.BigDecimal.valueOf(result.optDouble("credit",0)).stripTrailingZeros().toPlainString();
-            note=("claimed".equals(result.optString("outcome"))?"本次领取 ":"今日已签到，已确认今日奖励 ")+amount+" 积分。";
-        } else if(confirmed(result))note=result.optBoolean("reused")?"本次无需重复领取，沿用此前已确认结果。":"claimed".equals(result.optString("outcome"))?("raccoon".equals(provider)?"本次核验发现新增奖励账单，以官方记录为准。":"本次官方已确认新增领取。"):"本次已确认今日状态；未确认新增奖励数额。";
+        if(confirmed(result))note=result.optBoolean("reused")?"本次无需重复领取，沿用此前已确认结果。":"claimed".equals(result.optString("outcome"))?("raccoon".equals(provider)?"本次核验发现新增奖励账单，以官方记录为准。":"本次官方已确认新增领取。"):"本次已确认今日状态；未确认新增奖励数额。";
         else if("available".equals(result.optString("outcome")))note="本次仅确认每日额度信息，不计作新签到奖励。";
         else note=result.optBoolean("reused")?"本次未重复领取，仍需核对官方状态。":"本次尚未取得成功确认，请查看账号反馈。";
         return r.put("message",note);
