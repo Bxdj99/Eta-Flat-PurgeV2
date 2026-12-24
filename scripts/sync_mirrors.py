@@ -11,6 +11,7 @@
 import fnmatch
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -76,6 +77,34 @@ def run(*args, cwd=ROOT, check=False, binary=False):
 def sha_of(ref):
     code, out = run("rev-parse", ref)
     return out.strip() if code == 0 else ""
+
+
+def version_code(kind, sha):
+    """读镜像的 versionCode，用于识别「镜像被换成更低版本」的误操作。"""
+    path, pat = {
+        "eta-flat": ("app/build.gradle.kts", r"versionCode\s*=\s*(\d+)"),
+        "all-in": ("app/build.gradle", r"versionCode\s+(\d+)"),
+        "eta-purge": ("app/src/main/resources/META-INF/xposed/module.prop", r"(?m)^versionCode\s*=\s*(\d+)"),
+    }.get(kind, (None, None))
+    if not path:
+        return None
+    data = show(sha, path)
+    if not data:
+        return None
+    m = re.search(pat, data.decode("utf-8", "ignore"))
+    return int(m.group(1)) if m else None
+
+
+def reject_downgrade(kind, old_sha, new_sha):
+    """镜像版本比基线低 → 判定为误重建（如把我们的分支镜像换成纯上游快照），拒同步。"""
+    if not old_sha or old_sha == new_sha:
+        return new_sha
+    ov, nv = version_code(kind, old_sha), version_code(kind, new_sha)
+    if ov is not None and nv is not None and nv < ov:
+        print("[sync] %s 镜像版本回退（%s → %s，versionCode %d → %d），疑似镜像被重建，跳过"
+              % (kind, old_sha[:7], new_sha[:7], ov, nv))
+        return old_sha
+    return new_sha
 
 
 def ls_tree(sha):
@@ -205,10 +234,8 @@ def sync_eta_flat(old_sha, new_sha):
         if o is None and p in EF_OUR_DELETED:
             continue            # 我们主动删的，别复活
         if t is None:
-            # 镜像里删了该文件：只有主仓库没改过（o == b）才跟着删；
-            # 主仓库有本地补丁 → 保留，绝不覆盖我们的改动
-            if b is not None and o is not None and o == b:
-                delete_file(p); changed += 1
+            # 镜像里没有该文件 → 一律保留主仓库的（只同步新增内容，不删以前的补丁；
+            # 上游真的删了文件时人工处理）
             continue
         if o is None:
             # 主仓库没有该文件：上游新增才收下；我们主动删过且上游未变 → 保持删除
@@ -259,9 +286,7 @@ def sync_all_in(old_sha, new_sha):
         if o is None:
             continue   # 我们删了 → 保持删除
         if t is None:
-            # 镜像删了：仅当主仓库没改过（o == b）才跟着删；有本地补丁则保留
-            if b is not None and o is not None and o == b:
-                delete_file(p); changed += 1
+            # 镜像里没有该文件 → 一律保留主仓库的（不删以前的补丁）
             continue
         if b is None:
             if o != t:
@@ -314,6 +339,11 @@ def main():
     old_ef = state.get("eta-flat", "")
     old_ai = state.get("all-in", "")
     old_up = state.get("eta-purge", "")
+
+    # 防呆：镜像版本回退（典型是误用纯上游快照重建镜像）→ 拒同步，基线不动
+    new_ef = reject_downgrade("eta-flat", old_ef, new_ef)
+    new_ai = reject_downgrade("all-in", old_ai, new_ai)
+    new_up = reject_downgrade("eta-purge", old_up, new_up)
 
     if dry:
         print("[sync] eta-flat %s → %s" % (old_ef[:7] or "无", new_ef[:7]))
