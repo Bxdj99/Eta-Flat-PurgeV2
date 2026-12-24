@@ -3397,7 +3397,7 @@ html[data-theme="dark"] .usage-title-icon {background:rgba(118,186,255,.14);colo
   .liquid-glass #usage-card .usage-kpi-bottom .uk-val {font-size:13.5px}
 }
 
-/* 可折叠数据口径详情条（亮白内置 + 关键数字微提亮） */
+/* 可折叠数据口径详情条（亮白内嵌 + 关键数字微提亮） */
 .usage-audit-bar {
   margin-top:9px;
   border-radius:12px;
@@ -3584,7 +3584,7 @@ html[data-theme="dark"] .liquid-glass #usage-card .usage-col.empty i {background
   border-top:1px solid var(--glass-insight-line);
 }
 
-/* 统一治理页中间件内置区块与表单配色（与亮白面板对齐） */
+/* 统一治理页中间件内嵌区块与表单配色（与亮白面板对齐） */
 .mw-subbox {
   background:var(--glass-insight-panel);
   border:1px solid var(--glass-insight-line);
@@ -5394,7 +5394,7 @@ html.glass-ui[data-theme="dark"] .liquid-glass .account-routing-settings button.
   color: var(--glass-muted);
 }
 
-/* 内置单账号列表与启用/禁用开关（无外框，独立悬浮胶囊） */
+/* 内嵌单账号列表与启用/禁用开关（无外框，独立悬浮胶囊） */
 .pv-pool { margin-top: 14px; }
 .pv-pool-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -6211,7 +6211,7 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
       <a id="author-github-link" class="glass-credit" href="https://github.com/xunianooo" rel="noreferrer" referrerpolicy="no-referrer" aria-label="Gaeul 开发，访问 GitHub 主页 @xunianooo">
         <span class="glass-credit-name">Gaeul 开发</span><span class="glass-credit-handle">@xunianooo</span>
       </a>
-      <a id="project-github-link" class="glass-project-link" href="https://github.com/xunianooo/All-in" rel="noreferrer" referrerpolicy="no-referrer" aria-label="开源项目，访问 All In 的 GitHub 仓库">开源项目 <span aria-hidden="true">↗</span></a>
+      <a id="project-github-link" class="glass-project-link" href="https://github.com/Bxdj99/All-in" rel="noreferrer" referrerpolicy="no-referrer" aria-label="开源项目，访问 All In 的 GitHub 仓库">开源项目 <span aria-hidden="true">↗</span></a>
     </div>
   </header>
 
@@ -6529,11 +6529,6 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
         <div id="ping-test-output" style="display: none; margin-top: 12px; border-radius: 16px; padding: 12px 13px; font-size: 0.84rem;"></div>
       </div>
 
-      <details class="card home-tool-details" id="card-quirks"><summary class="card-title"><span class="ui-title-main"><span class="ui-icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l3 6 6 3-6 3-3 6-3-6-6-3 6-3 3-6z" fill="currentColor" fill-opacity=".14"/></svg></span><span>供应商兼容规则</span></span></summary>
-        <p style="font-size:12px;color:var(--text-muted);line-height:1.65;margin-bottom:8px">更新供应商请求头与协议默认值，校验异常时自动保留现行规则。</p>
-        <div id="quirks-status" role="status" style="font-size:12px;overflow-wrap:anywhere;margin-bottom:10px">尚未读取</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-outline" onclick="loadQuirks()">读取规则状态</button><button id="quirks-check" class="btn" onclick="checkQuirks()" disabled>检查更新</button></div>
-      </details>
       <details class="card home-tool-details" id="card-backup"><summary class="card-title"><span class="ui-title-main"><span class="ui-icon-badge tone-green" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><span>本地加密备份与恢复</span></span></summary>
         <p style="font-size:12px;color:var(--text-muted);line-height:1.65;margin-bottom:10px">备份与还原账号、密钥和路由（不含用量记录，密码请妥善保管；仅 Android 8.0+ 应用内可用）。</p>
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"><button class="btn" onclick="openLocalBackup('export')">导出加密备份</button><button class="btn btn-outline" onclick="openLocalBackup('import')">导入并预览</button><button class="btn btn-outline" onclick="openLocalBackup('rollback')">恢复本机回退快照</button></div>
@@ -6558,6 +6553,11 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
         <p>限速、等待策略与会话账号亲和，日常使用无需调整。</p>
         <button class="btn btn-outline" onclick="showGatewayAdvanced(true)">进入高级设置 →</button>
       </div>
+<section class="card app-update-card" id="app-update-card" aria-label="软件版本与更新">
+  <span class="app-update-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 7a7 7 0 0 1 11.7-1L20 9M4 15l2.2 3A7 7 0 0 0 18 17"/></svg></span>
+  <div class="app-update-copy"><h3>软件更新<span id="app-update-badge" class="app-update-badge" hidden>有新版本</span></h3><p id="app-update-version">读取当前版本…</p><p id="app-update-status" role="status" aria-live="polite">每 9 小时自动检查，也可手动检查</p></div>
+  <button type="button" id="app-update-check" class="app-update-check" onclick="requestAppUpdate(true)" aria-label="检查软件更新"><span aria-hidden="true">↻</span><span id="app-update-button-label">检查更新</span></button>
+</section>
 
       </div>
       <section id="checkin-center-view" class="checkin-page" hidden aria-label="每日签到中心">
@@ -7000,6 +7000,7 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
           <div class="pv-dock">
             <div class="pv-primary-row">
               <button type="button" class="btn pv-btn-cta" onclick="triggerPlatformLogin('workbuddy-ai')"><span class="pv-btn-ico" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span>登录账号</span></button>
+              <button type="button" class="btn pv-btn-glass" onclick="promptWorkBuddyAiApiKey()"><span class="pv-btn-label">API Key 登录</span></button>
               <button type="button" class="btn pv-btn-glass" data-account-file-action="import" onclick="promptImportAccount('workbuddy-ai')"><span class="pv-btn-ico" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></span><span class="pv-btn-label">导入账号</span></button>
             </div>
             <div class="pv-util-dock">
@@ -8766,7 +8767,6 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
       if (typeof loadOutbound === 'function' && (typeof outboundDirty === 'undefined' || !outboundDirty)) loadOutbound();
       if (typeof loadResilience === 'function' && (typeof resilienceDirty === 'undefined' || !resilienceDirty)) loadResilience();
       if (typeof loadAffinity === 'function' && (typeof affinityDirty === 'undefined' || !affinityDirty)) loadAffinity();
-      if (typeof loadQuirks === 'function') loadQuirks();
       if (typeof loadRoutingState === 'function') loadRoutingState();
     }
 
@@ -10095,10 +10095,6 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
 
     async function runKeepAliveAction(repair, button) {
       if (kaActionInFlight) return;
-      if (!repair) { /* embedded: /api/keepalive/ping 已移除，避免 404 */
-        setKaActionFeedback('warn', '内置版网关随 Eta 进程运行', '独立的周期自检通道已移除');
-        return;
-      }
       kaActionInFlight = true;
       const action = repair ? '修复监听' : '立即自检';
       const buttons = [...new Set([button, document.getElementById('ka-btn-ping'), document.getElementById('ka-btn-repair')].filter(Boolean))];
@@ -10318,9 +10314,6 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
     }
 
     async function runRootKeepAliveAction(action, btn) {
-      /* embedded: /api/keepalive/root 已移除，避免 404 */
-      if (typeof showToast === 'function') showToast('内置版网关随 Eta 进程运行，不提供 Root 保活');
-      return;
       const allowed = ['probe', 'whitelist', 'watchdog_start', 'watchdog_stop', 'module_install', 'module_remove', 'apply_all', 'disable_all'];
       if (!allowed.includes(action) || rootKeepAliveBusy) return;
       rootKeepAliveBusy = true;
@@ -10837,7 +10830,6 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
         + row('耐受等待', diagnosticMillis(d.patienceWaitMs))
         + row('失败类别', failures[d.failureKind] || '未观测')
         + row('响应阶段', phases[d.responsePhase] || '未观测')
-        + row('规则版本', diagnosticText(d.rulesVersion))
         + adapterRows
         + callRows
         + '</div></details>';
@@ -15378,7 +15370,7 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
     function checkinText(tag,text,cls){const n=document.createElement(tag);if(cls)n.className=cls;n.textContent=text;return n;}
     function checkinTime(value){if(!Number.isFinite(value)||value<=0)return '';try{return new Date(value).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Shanghai'});}catch(e){return '';}}
     function checkinPresentation(a) {
-      const states={auth_required:'登录失效',not_checked:'尚未签到',idle:'待签到',running:'处理中',claimed:'已领取',done:'今日已完成',refreshed:'额度已刷新',inactive:'活动未开放',ineligible:'暂无领取资格',captcha:'需要验证码',available:'每日额度可用',unknown:'等待官方确认',failed:'暂时无法查询',unsupported:'暂不支持'};
+      const states={auth_required:'登录失效',not_checked:'尚未签到',idle:'待签到',running:'处理中',claimed:'已领取',done:'今日已完成',refreshed:'额度已刷新',inactive:'不在签到活动内',ineligible:'暂无领取资格',captcha:'需要验证码',available:'每日额度可用',unknown:'等待官方确认',failed:'暂时无法查询',unsupported:'暂不支持'};
       let label=states[a.outcome]||'等待官方确认',message=String(a.message||'等待签到');
       let tone=['claimed','done','refreshed'].includes(a.outcome)?'success':['unknown','captcha','failed'].includes(a.outcome)?'warn':'neutral';
       if(a.outcome==='unknown') {
@@ -15456,11 +15448,24 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
         row.appendChild(btn);
       } else if(!unsupported) {
         const needsQuery=['unknown','failed','auth_required','available'].includes(a.outcome)||(['claimed','done','refreshed'].includes(a.outcome)&&a.verified!==true)||(a.provider==='raccoon'&&a.outcome==='captcha');
-        const btn=checkinText('button',needsQuery?(a.outcome==='available'?'查询额度':'查询状态'):a.provider==='loomy'?'刷新额度':a.provider==='zcode'?'领取':['claimed','done','refreshed'].includes(a.outcome)?'已签到':'签到','btn btn-outline');btn.type='button';
+        const btn=checkinText('button',(a.provider==='raccoon'&&a.outcome==='captcha')?'查询状态':needsQuery?(a.outcome==='available'?'查询额度':'查询状态'):a.provider==='loomy'?'刷新额度':a.provider==='zcode'?'领取':['claimed','done','refreshed'].includes(a.outcome)?'已签到':'签到','btn btn-outline');btn.type='button';
         const settled=['claimed','done','refreshed','running','captcha','ineligible'].includes(a.outcome),waiting=['failed','inactive'].includes(a.outcome)&&Number.isFinite(a.nextAt)&&a.nextAt>Date.now();
         btn.disabled=checkinActionBusy||!!(checkinData&&checkinData.running)||(!needsQuery&&(settled||waiting));btn.onclick=function(){if(needsQuery){checkinConfirm(a.provider,a.accountId);return;}if(a.provider==='zcode'&&!confirm('这是 ZCode 赠送套餐领取，不是普通积分签到；需要验证码时请在官方客户端完成。确认领取？'))return;checkinRun(a.provider,a.accountId);};row.appendChild(btn);
       }
       return row;
+    }
+    // Refresh the official balance once per confirmed claim. Rendering cached receipts
+    // must never send a new claim or trigger a model catalog sync.
+    let checkinBillingStamp = '';
+    function syncCheckinBalance(data) {
+      if (typeof refreshProviderBilling !== 'function') return;
+      const grants=(data.accounts||[]).filter(a=>a.provider==='workbuddy-ai' && a.supported===true &&
+        a.verified===true && a.outcome==='claimed' && a.at>0);
+      if (!grants.length) return;
+      const stamp=JSON.stringify([data.day,grants.map(a=>[a.accountId,a.at])]);
+      if (stamp===checkinBillingStamp) return;
+      checkinBillingStamp=stamp;
+      refreshProviderBilling('workbuddy-ai',true).catch(()=>{});
     }
     function checkinRender(data) {
       checkinData=data;const daily=(Array.isArray(data.accounts)?data.accounts:[]).filter(a=>a.supported===true&&a.provider!=='zcode'&&a.provider!=='qoder_cn'),total=daily.length,complete=daily.filter(a=>a.verified===true&&['claimed','done','refreshed'].includes(a.outcome)).length,available=daily.filter(a=>a.outcome==='available').length;
@@ -15493,13 +15498,14 @@ html[data-theme="dark"] .perm-scanning .perm-item::after {
         }
         if (rev !== checkinRevision) return;
         checkinRender(data);
+        syncCheckinBalance(data);
         checkinError('');
       }
       catch(e){if(rev===checkinRevision)checkinError('暂时无法读取签到状态，请确认网关服务正在运行。不会因此重新发送领取请求。');}
     }
     async function checkinRun(provider,accountId) {
       if(checkinActionBusy||checkinData&&checkinData.running)return;checkinActionBusy=true;const rev=++checkinRevision;if(checkinData)checkinRender(checkinData);
-      try {const d=await checkinRequest('/api/checkin/run',provider?{provider,accountId}:{});if(rev===checkinRevision){checkinRender(d);checkinError(d.accepted===false?'已有签到任务正在运行，请等待结果。':'');}}
+      try {const d=await checkinRequest('/api/checkin/run',provider?{provider,accountId}:{});if(rev===checkinRevision){checkinRender(d);syncCheckinBalance(d);checkinError(d.accepted===false?'已有签到任务正在运行，请等待结果。':'');}}
       catch(e){checkinError('任务是否提交成功尚未确认，请刷新状态查看；不会自动重发签到请求。');}
       finally{checkinActionBusy=false;if(checkinData)checkinRender(checkinData);}
     }
@@ -18202,7 +18208,7 @@ async function removeCustomProvider(id) {
     const billingCatalogPending = new Map();
     const billingCatalogAfterQuota = new Set(['workbuddy', 'workbuddy-ai']);
     const billingRequests = Object.create(null);
-    async function refreshProviderBilling(id) {
+    async function refreshProviderBilling(id, quotaOnly=false) {
       if ((billingPending.get(id) === billingRequests[id] && billingPending.has(id))
           || (billingCatalogPending.get(id) === billingRequests[id] && billingCatalogPending.has(id))) return;
       const request = billingRequests[id] = (billingRequests[id] || 0) + 1;
@@ -18234,7 +18240,7 @@ async function removeCustomProvider(id) {
       } finally {
         if (billingPending.get(id) === request) {
           billingPending.delete(id);
-          if (deferCatalog && quotaSucceeded && billingRequests[id] === request) {
+          if (!quotaOnly && deferCatalog && quotaSucceeded && billingRequests[id] === request) {
             billingCatalogPending.set(id, request);
           }
           updateBillingPanel(id);
@@ -18248,7 +18254,7 @@ async function removeCustomProvider(id) {
         }
       }
       renderAllModelsTags();
-      if (deferCatalog && quotaSucceeded && billingRequests[id] === request) {
+      if (!quotaOnly && deferCatalog && quotaSucceeded && billingRequests[id] === request) {
         try {
           const sync = await fetch(API_BASE + '/api/auth/' + encodeURIComponent(id) + '/sync-models');
           const catalog = await sync.json();
@@ -18599,7 +18605,7 @@ async function removeCustomProvider(id) {
         const url = action === 'checkin' ? '/api/trae/checkin' : '/api/trae/checkin-status?accountId=' + encodeURIComponent(id);
         const options = action === 'checkin' ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({accountId:id})} : undefined;
         const response = await fetch(API_BASE + url, options), data = await response.json();
-        if (status) status.textContent = data.ok ? ('结果：' + ({status: data.status && data.status.checked_in ? '今日已签到' : '今日未签到',done:'今日已签到',inactive:'签到活动未开放',unknown:'结果尚未确认，请查询状态',ineligible:'上游拒绝领取，请稍后查看',rejected:'领取被拒绝'}[data.outcome] || '结果未知') + (typeof data.credits === 'number' ? ' · 积分 ' + data.credits : '')) : ('操作失败：' + errText(data.error));
+        if (status) status.textContent = data.ok ? ('结果：' + ({status: data.status && data.status.checked_in ? '今日已签到' : '今日未签到',done:'今日已签到',inactive:'签到不在签到活动内',unknown:'结果尚未确认，请查询状态',ineligible:'上游拒绝领取，请稍后查看',rejected:'领取被拒绝'}[data.outcome] || '结果未知') + (typeof data.credits === 'number' ? ' · 积分 ' + data.credits : '')) : ('操作失败：' + errText(data.error));
       } catch (_) { if (status) status.textContent = '请求失败，请检查网关连接'; }
       finally { traeCheckinBusy = false; }
     }
@@ -21748,9 +21754,6 @@ async function removeCustomProvider(id) {
     async function setupRefreshKeepalive() {
       const box = document.getElementById('setup-keepalive-body');
       if (!box) return;
-      /* embedded: /api/keepalive 已移除，避免 404 */
-      box.innerHTML = '<span style="color:var(--text-muted);font-size:0.78rem;">内置版网关随 Eta 进程运行，不单独统计保活</span>';
-      return;
       box.innerHTML = '<span style="color:var(--text-muted);font-size:0.78rem;">读取中…</span>';
       let d = null;
       try {
@@ -21766,9 +21769,6 @@ async function removeCustomProvider(id) {
 
     async function setupPing() {
       const box = document.getElementById('setup-keepalive-body');
-      /* embedded: /api/keepalive/ping 已移除，避免 404 */
-      if (box) box.innerHTML = '<span style="color:var(--text-muted);font-size:0.78rem;">内置版网关随 Eta 进程运行，无需单独自检</span>';
-      return;
       if (box) box.innerHTML = '<span style="color:#38bdf8;font-size:0.78rem;">正在自检…</span>';
       try {
         // 服务端已修：无 Content-Length 的 POST 按规范视为无 body，不会再读到超时。
@@ -22029,34 +22029,6 @@ async function removeCustomProvider(id) {
       finally{affinityPending=false;document.getElementById('affinity-save').disabled=false;}
     }
 
-    let quirksReadRevision=0, quirksPending=false, quirksEnabled=false, quirksUnknown=false;
-    async function loadQuirks() {
-      const rev=++quirksReadRevision,node=document.getElementById('quirks-status'),button=document.getElementById('quirks-check');
-      try {
-        const r=await fetch(API_BASE+'/api/quirks'); if(!r.ok)throw Error('HTTP '+r.status);
-        const d=await r.json(); if(rev!==quirksReadRevision)return;
-        if(d.loadError || typeof d.version!=='string' || !Number.isInteger(d.ruleCount))throw Error('内置规则未加载，保留原兼容处理');
-        const update=d.update||{}, source=({'builtin':'内置','verified-cache':'已验证缓存','verified-update':'已验证更新'})[d.source]||'未知来源';
-        const results={disabled:'可信分发未激活',unsupported:'此 Android 版本不支持规则更新',configuration_invalid:'可信配置无效，更新已禁用',ready:'尚未检查',cache_restored:'已恢复缓存',cache_invalid:'缓存无效，保留内置规则',builtin_newer:'当前内置规则较新，暂无可用更新',newer_local:'当前规则较新，暂无可用更新',updated:'更新成功',unchanged:'规则无变化',http_error:'服务器拒绝或重定向，保留现有规则',invalid_response:'响应无效，保留现有规则',failed:'检查失败，保留现有规则',timeout:'检查超时，保留现有规则',interrupted:'检查被中断，保留现有规则',busy:'前次检查尚未结束',network_unavailable:'网络安全状态无法确认',retired:'服务已停止'};
-        quirksEnabled=update.enabled===true; quirksUnknown=false;
-        node.textContent=source+'版本 '+d.version+' · '+d.ruleCount+' 条精确规则 · '+(results[update.result]||'状态未知')+' · 请求期间固定快照';
-      } catch(e) { if(rev===quirksReadRevision) {quirksEnabled=false;if(node)node.textContent='读取失败：'+e.message;} }
-      finally {if(rev===quirksReadRevision && button)button.disabled=quirksPending||!quirksEnabled||quirksUnknown;}
-    }
-    async function checkQuirks() {
-      if(quirksPending || !quirksEnabled || quirksUnknown)return;
-      quirksPending=true; ++quirksReadRevision;
-      const button=document.getElementById('quirks-check'),node=document.getElementById('quirks-status');
-      if(button)button.disabled=true; if(node)node.textContent='正在检查规则更新…';
-      try {
-        const r=await fetch(API_BASE+'/api/quirks/check',{method:'POST'}); if(!r.ok)throw Error('检查未确认');
-        const d=await r.json(); if(!d || typeof d.result!=='string')throw Error('检查未确认');
-        await loadQuirks();
-      } catch(e) {
-        quirksUnknown=true;quirksEnabled=false;
-        if(node)node.textContent='检查结果未确认，请读取规则状态核对；不会自动重试。';
-      } finally {quirksPending=false;if(button)button.disabled=!quirksEnabled||quirksUnknown;}
-    }
     function openLocalBackup(action) {
       const node=document.getElementById('backup-status');
       if(!['export','import','rollback'].includes(action))return;
@@ -22074,7 +22046,6 @@ async function removeCustomProvider(id) {
       loadOutbound();
       loadResilience();
       loadAffinity();
-      loadQuirks();
       try { loadRoutingState(); } catch (e) {}
       try { loadEtaCard(); } catch (e) {}
       // 首启向导：口令 → 权限 → 保活。API 不通时自动跳过，不会把面板锁死
@@ -23327,7 +23298,7 @@ async function removeCustomProvider(id) {
     }
 
     function renderAllProvidersCards() {
-      // 静态卡片骨架已内置！此函数动态刷新各卡片内置的账号启用/禁用池
+      // 静态卡片骨架已内置！此函数动态刷新各卡片内嵌的账号启用/禁用池
       if (!appConfig || !Array.isArray(appConfig.providers)) return;
       const pids = typeof PROVIDER_CARD_IDS !== 'undefined'
         ? PROVIDER_CARD_IDS
@@ -23679,6 +23650,23 @@ async function removeCustomProvider(id) {
         const region = providerId === 'workbuddy-ai' ? 'global' : providerId === 'workbuddy' ? 'cn' : providerId;
         startInAppPhoneLogin(region);
       }
+    }
+
+    async function promptWorkBuddyAiApiKey(force, preset) {
+      const raw = preset || prompt('请输入 WorkBuddy AI (国际版) API Key（在 www.workbuddy.ai → 个人中心 → API Keys 创建）：');
+      if (!raw || !raw.trim()) return;
+      const token = raw.trim().replace(/^Bearer\s+/i, '');
+      showToast('正在加入 WorkBuddy AI 账号池…');
+      try {
+        const res = await fetch(API_BASE + '/api/auth/workbuddy-ai/add', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider: 'workbuddy-ai', name: 'WorkBuddy AI API Key', token, force: !!force })
+        });
+        const data = await res.json();
+        if (data.ok) { showToast('WorkBuddy AI 账号已入池，可直接签到与对话'); await loadConfig(); }
+        else if (data.duplicate) showDupAccountModal('workbuddy-ai', data, () => promptWorkBuddyAiApiKey(true, token));
+        else alert('入池失败: ' + errText(data.error));
+      } catch (e) { alert('入池异常: ' + errText(e, '请检查网关状态')); }
     }
 
     async function promptPasteDoubaoCookie() {
@@ -25346,10 +25334,20 @@ async function removeCustomProvider(id) {
       if (freezePromptState.dismissing) return;
       freezePromptState.dismissing = true;
       const incidents = freezePromptState.lastTotalIncidents;
-      /* embedded: /api/permissions/prompt-dismiss 已移除，本地收起即可，避免 404 */
-      if (freezePromptState.lastTotalIncidents === incidents) closeFreezeUpgradeModal();
-      showToast('内置版不保存保活提醒设置');
-      freezePromptState.dismissing = false;
+      try {
+        const response = await fetch(API_BASE + '/api/permissions/prompt-dismiss', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ totalIncidents: incidents })
+        });
+        if (!response.ok || (await response.json()).ok !== true) throw new Error('dismiss failed');
+        if (freezePromptState.lastTotalIncidents === incidents) closeFreezeUpgradeModal();
+        showToast('已记录，24 小时内若冻结未恶化不再弹出');
+      } catch (e) {
+        showToast('未能保存提醒设置，请重试');
+      } finally {
+        freezePromptState.dismissing = false;
+      }
     }
 
     function recheckFreezeUpgradeModal() {
@@ -25450,6 +25448,38 @@ async function removeCustomProvider(id) {
     }
 </script>
 
+<div id="app-update-modal" class="app-update-backdrop" hidden onclick="if(event.target===this)dismissAppUpdate()">
+ <section class="app-update-dialog" role="dialog" aria-modal="true" aria-labelledby="app-update-title" aria-describedby="app-update-description" tabindex="-1">
+  <div class="app-update-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-4 4 4-4 4 4M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg></div>
+  <h2 id="app-update-title">发现新版本</h2><p id="app-update-modal-version" class="app-update-version"></p>
+  <p id="app-update-description">新版本已经准备好，可前往官方发行页查看和下载。</p><p id="app-update-summary" class="app-update-summary" hidden></p>
+  <div class="app-update-actions"><button type="button" class="app-update-later" id="app-update-later" onclick="dismissAppUpdate()">暂不更新</button><button type="button" class="app-update-now" id="app-update-now" onclick="openAppUpdatePage()">立即更新</button></div>
+  <small>将打开浏览器 · 不会自动安装或改动账号</small>
+ </section>
+</div>
+
+<script>
+    // App update UI: public metadata uses textContent, never HTML or caller-supplied navigation.
+    const appUpdateUI={state:null,manual:false,lastShown:'',lastCheckedSeen:0,lastSequence:0,cycleTimer:null,timer:null,polls:0,previousOverflow:'',focus:null};
+    function appUpdateText(id,text){const el=document.getElementById(id);if(el)el.textContent=text;}
+    function appUpdateError(code){return ({current_version_unknown:'无法读取当前版本，请重新打开软件后重试',rate_limited:'GitHub 暂时限制了请求，请稍后再试',storage_error:'更新状态保存失败，请稍后重试',invalid_manifest:'发行版更新信息无效，请到官方发行页核对',invalid_release:'暂未获得有效的正式发行信息',invalid_cache:'更新缓存不可用，请重试',manifest_unavailable:'更新信息暂不可用，请稍后再试',github_unavailable:'暂时无法读取 GitHub 正式发行版',network_error:'检查失败，请检查网络后重试'})[code]||'检查暂未完成，请稍后重试';}
+    function appUpdateClose(){const modal=document.getElementById('app-update-modal');if(!modal||modal.hidden)return;modal.hidden=true;document.body.style.overflow=appUpdateUI.previousOverflow;if(appUpdateUI.focus&&typeof appUpdateUI.focus.focus==='function')appUpdateUI.focus.focus();}
+    function maybeShowAppUpdate(){const s=appUpdateUI.state,modal=document.getElementById('app-update-modal'),home=document.getElementById('tab-overview'),overview=document.getElementById('overview-main-view'),wizard=document.getElementById('setup-wizard');if(!s||!s.showPrompt||!s.updateAvailable||s.error||s.busy||!modal||document.hidden||appUpdateUI.lastShown===s.releaseKey)return;if(home&&home.classList&&!home.classList.contains('active'))return;const card=document.getElementById('app-update-card');if(card&&typeof card.getBoundingClientRect==='function'&&card.getBoundingClientRect().width===0)return;if(overview&&overview.hidden)return;if(wizard&&wizard.style.display!=='none'&&wizard.style.display!=='')return;
+      appUpdateUI.lastShown=s.releaseKey;if(modal.hidden){appUpdateUI.focus=document.activeElement;appUpdateUI.previousOverflow=document.body.style.overflow;}document.body.style.overflow='hidden';appUpdateText('app-update-modal-version',String(s.currentVersion||'')+' → '+String(s.latestVersion||''));appUpdateText('app-update-summary',String(s.summary||''));const summary=document.getElementById('app-update-summary');if(summary)summary.hidden=!s.summary;modal.hidden=false;const later=document.getElementById('app-update-later');if(later&&later.focus)later.focus();}
+    function onAppUpdateState(s){if(!s||typeof s!=='object')return;if(Number.isFinite(s.sequence)){if(s.sequence<appUpdateUI.lastSequence)return;appUpdateUI.lastSequence=s.sequence;}appUpdateUI.state=s;if(Number.isFinite(s.lastChecked)&&s.lastChecked>appUpdateUI.lastCheckedSeen){if(appUpdateUI.lastCheckedSeen)appUpdateUI.lastShown='';appUpdateUI.lastCheckedSeen=s.lastChecked;}appUpdateText('app-update-version','当前版本 '+String(s.currentVersion||'未知'));const b=document.getElementById('app-update-check'),badge=document.getElementById('app-update-badge');if(b)b.disabled=!!s.busy;if(badge)badge.hidden=!s.updateAvailable;appUpdateText('app-update-button-label',s.busy?'检查中…':'检查更新');
+      if(s.busy){appUpdateText('app-update-status','正在读取官方发行信息…');if(appUpdateUI.polls++<15){clearTimeout(appUpdateUI.timer);appUpdateUI.timer=setTimeout(()=>requestAppUpdate(false),2000);}else{if(b)b.disabled=false;appUpdateText('app-update-status','检查用时较长，可稍后再试');}return;}
+      clearTimeout(appUpdateUI.timer);appUpdateUI.polls=0;scheduleAppUpdateCycle(s);const manual=appUpdateUI.manual||s.manual;appUpdateUI.manual=false;
+      if(!s.updateAvailable||s.error)appUpdateClose();if(s.error){appUpdateText('app-update-status',appUpdateError(s.error));if(manual&&typeof showToast==='function')showToast(appUpdateError(s.error));return;}
+      appUpdateText('app-update-status',s.updateAvailable?'新版 '+s.latestVersion+' 已发布':s.aheadOfRelease?'当前版本高于公开发行版':s.latestVersion?'已是最新正式发行版':'每 9 小时自动检查，也可手动检查');if(manual&&!s.updateAvailable&&typeof showToast==='function')showToast(s.aheadOfRelease?'当前版本高于公开发行版':'没有发现新版本');if(manual&&s.updateAvailable)appUpdateUI.lastShown='';maybeShowAppUpdate();}
+    function scheduleAppUpdateCycle(s){clearTimeout(appUpdateUI.cycleTimer);const now=Date.now(),interval=9*60*60*1000;let next=s.lastChecked>0&&s.lastChecked<=now?s.lastChecked+interval:now+(s.error?15*60*1000:interval);if(s.lastChecked>now)next=now+1000;if(s.retryAfter>now&&s.retryAfter-now<=24*60*60*1000)next=Math.max(next,s.retryAfter);appUpdateUI.cycleTimer=setTimeout(()=>{if(!document.hidden)requestAppUpdate(false);},Math.max(1000,Math.min(24*60*60*1000,next-now)));}
+    function requestAppUpdate(manual){const bridge=window.AllInNative;if(!bridge||typeof bridge.checkAppUpdate!=='function'){appUpdateText('app-update-status','请在 All In 软件内检查更新');if(manual&&typeof showToast==='function')showToast('请在 All In 软件内检查更新');return;}if(manual)appUpdateUI.manual=true;appUpdateText('app-update-status','正在检查更新…');const b=document.getElementById('app-update-check');if(b)b.disabled=true;try{bridge.checkAppUpdate(!!manual);}catch(e){onAppUpdateState({error:'network_error',manual:!!manual});}}
+    function dismissAppUpdate(){const s=appUpdateUI.state;appUpdateClose();if(s&&s.releaseKey&&window.AllInNative&&typeof window.AllInNative.dismissAppUpdate==='function')window.AllInNative.dismissAppUpdate(s.releaseKey);}
+    function openAppUpdatePage(){const bridge=window.AllInNative;if(!bridge||typeof bridge.openAppUpdatePage!=='function'||!bridge.openAppUpdatePage()){onAppUpdateOpenError();return;}appUpdateClose();}
+    function onAppUpdateOpenError(){if(typeof showToast==='function')showToast('无法打开浏览器，请确认已安装浏览器');}
+    window.onAppUpdateState=onAppUpdateState;window.onAppUpdateOpenError=onAppUpdateOpenError;window.appUpdateResume=()=>requestAppUpdate(false);
+    document.addEventListener('keydown',e=>{const modal=document.getElementById('app-update-modal');if(!modal||modal.hidden)return;if(e.key==='Escape')dismissAppUpdate();if(e.key==='Tab'){const first=document.getElementById('app-update-later'),last=document.getElementById('app-update-now');if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
+    window.addEventListener('DOMContentLoaded',()=>{requestAppUpdate(false);const home=document.getElementById('tab-overview'),ov=document.getElementById('overview-main-view');if(typeof MutationObserver!=='undefined'){if(home)new MutationObserver(maybeShowAppUpdate).observe(home,{attributes:true,attributeFilter:['class']});if(ov)new MutationObserver(maybeShowAppUpdate).observe(ov,{attributes:true,attributeFilter:['hidden']});}});
+</script>
 
 </body>
 </html>
