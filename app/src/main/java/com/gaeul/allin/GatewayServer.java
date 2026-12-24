@@ -604,6 +604,11 @@ public class GatewayServer extends NanoHTTPD {
                     connection.setRequestProperty("X-Raccoon-Language", "zh");
                 }
             }
+            // Official web claim sends X-Raccoon-Language on prepare/claim too
+            // (raccoon-checkin / magpie-raccoon in-page fetch headers).
+            if (path.startsWith("/api/web/points/v2/daily-claim")) {
+                connection.setRequestProperty("X-Raccoon-Language", "zh");
+            }
             if(jsonBody!=null){connection.setDoOutput(true);connection.setRequestProperty("Content-Type","application/json");byte[] payload=jsonBody.getBytes(java.nio.charset.StandardCharsets.UTF_8);connection.setFixedLengthStreamingMode(payload.length);try(java.io.OutputStream out=connection.getOutputStream()){out.write(payload);}}
             return readRaccoonHttpResponse(connection,RACCOON_MAX_RESPONSE_BYTES);
         } finally { connection.disconnect(); }
@@ -4160,6 +4165,7 @@ public class GatewayServer extends NanoHTTPD {
                 String id=body.optString("accountId"); if(id.isEmpty()||body.length()!=1)throw new IllegalArgumentException("account required");
                 synchronized(accountOperationLock){JSONObject fresh=ensureRaccoonToken(id,null,0);if(fresh==null)throw new IOException("account unavailable");
                 JSONObject prep=raccoonApi(id,storedAccess(fresh)).prepareDailyClaim();
+                if("done".equals(prep.optString("outcome")))return jsonResponse(prep.put("ok",true));
                 raccoonClaimTokens.put(id,new Object[]{prep.optString("claimToken"),System.currentTimeMillis()+300000L});
                 return jsonResponse(new JSONObject().put("ok",true).put("points",prep.optLong("points",300)).put("businessDate",prep.optString("businessDate","")));}
             }
@@ -5544,7 +5550,17 @@ public class GatewayServer extends NanoHTTPD {
                 request.conversationRotationSlots.put(ref,slots);
                 return (int)Math.floorMod(ordinal,(long)accounts.size());
             }
-            return nextAccountIndex(id,accounts.size());
+            // Rotate must not blindly alternate onto an account known to be
+            // cooling (quota/restricted): skip it while another is available.
+            int start=nextAccountIndex(id,accounts.size());
+            for(int step=0;step<accounts.size();step++) {
+                int i=(start+step)%accounts.size();
+                RouteTarget t=new RouteTarget();t.providerId=id;t.account=accounts.get(i);
+                t.apiKey=<redacted>(t.account);t.upstreamModel=model;
+                t.baseUrl=provider.optString("baseUrl","");t.protocol=provider.optString("protocol","openai");
+                if(!isResting(t) && raccoonAccountRestRemaining(t,System.currentTimeMillis())<=0) return i;
+            }
+            return start;
         }
         List<AccountRoutingPolicy.Seat> seats=new ArrayList<>();List<Integer> indices=new ArrayList<>();
         for(int i=0;i<accounts.size();i++) {
@@ -5905,8 +5921,11 @@ public class GatewayServer extends NanoHTTPD {
                 for(String key:new String[]{"access","token","refresh","expires","lastRefresh"}) currentCredentials.remove(key);
                 if(!jsonEquivalent(expectedCredentials,currentCredentials)) throw new IOException("Raccoon account changed");
                 billingAdoptRefresh(account,current); }
+            // LLM precheck spends daily grant not headline total (live 2026-12-24: total 98/99, daily 0, all models 1000007).
             JSONObject allowance = new JSONObject().put("kind", "allowance").put("scope", "account").put("unit", "credits")
-                    .put("remaining", balance.available).put("observedAt", System.currentTimeMillis()).put("windows", new JSONArray());
+                    .put("remaining", balance.daily != null ? balance.daily : balance.available)
+                    .put("totalRemaining", balance.available)
+                    .put("observedAt", System.currentTimeMillis()).put("windows", new JSONArray());
             if (balance.daily != null) allowance.put("dailyGrantRemaining", balance.daily);
             return allowance;
         }
@@ -19489,6 +19508,28 @@ public class GatewayServer extends NanoHTTPD {
         }
         return text != null && text.contains("[200109]");
     }
+    /**
+     * A complete structured Raccoon refusal that is specific to this account
+     * (points exhausted 1000007, throughput limit, temporary restriction 200109)
+     * proves no inference ran on it, so the pool may fall back to another
+     * account instead of returning the refusal to the client. Ambiguous or
+     * truncated errors keep the stop-fallback fence.
+     */
+    static boolean isRaccoonAccountRefusal(int status, JSONObject json, String text) {
+        if (isRaccoonRestricted200109(status, json, text)) return true;
+        String code = "";
+        if (json != null) {
+            Object top = json.opt("code");
+            if (top != null && top != JSONObject.NULL) code = String.valueOf(top).trim();
+            JSONObject err = json.optJSONObject("error");
+            if (err != null) {
+                Object nested = err.opt("code");
+                if (nested != null && nested != JSONObject.NULL) code = String.valueOf(nested).trim();
+            }
+        }
+        if ("1000007".equals(code) || "user_model_rate_limited".equals(code)) return true;
+        return text != null && (text.contains("积分余额不足") || text.contains("[1000007]"));
+    }
     private static final String RACCOON_EPHEMERAL_SALT = java.util.UUID.randomUUID().toString();
     private static String raccoonUuidish(byte[] digest) {
         byte[] b = java.util.Arrays.copyOf(digest, 16);
@@ -20964,6 +21005,13 @@ public class GatewayServer extends NanoHTTPD {
             conn.setDoOutput(true);
             conn.setConnectTimeout(guardCfg.connectTimeoutSeconds * 1000);
             conn.setReadTimeout(guardCfg.requestTimeoutSeconds * 1000);
+            if ("raccoon".equals(target.providerId)) {
+                // Raccoon thinking models often stay silent well past a generic idle
+                // window before the first token; a short read timeout killed healthy
+                // turns mid-thought. Fail connect fast, wait long for first token.
+                conn.setConnectTimeout(Math.min(conn.getConnectTimeout(), 15000));
+                conn.setReadTimeout(Math.max(conn.getReadTimeout(), 300000));
+            }
             if (isCline) attachInferenceConnection(conn, request);
             conn.setRequestProperty("Content-Type", "application/json");
 
@@ -21328,6 +21376,7 @@ public class GatewayServer extends NanoHTTPD {
             // ---------- 失败：把上游错误体读全，交给 retryable 判定 ----------
             if (!okStatus) {
                 String errBody;
+                boolean raccoonAccountRefusal=false;
                 if(preReadError!=null) errBody=preReadError;
                 else if("raccoon".equals(target.providerId)) {
                     if(raccoonError==null) raccoonError=readRaccoonHttpResponse(conn,65536);
@@ -21343,9 +21392,18 @@ public class GatewayServer extends NanoHTTPD {
                                 .put("resets_at", resetsAtSec)).toString();
                     } else {
                         errBody=raccoonError.json==null ? "{\"error\":{\"message\":\"Upstream error unavailable or truncated [REDACTED]\"}}" : safeUpstreamErrorJson(raccoonError.text,target);
+                        // Per-account refusal (e.g. 1000007 points exhausted on this
+                        // account only): rest this account and let the pool fall
+                        // back to another account in the same request.
+                        if(raccoonError.complete && isRaccoonAccountRefusal(statusCode, raccoonError.json, raccoonError.text)) {
+                            restRaccoonAccount(target, REST_QUOTA_MS);
+                            raccoonAccountRefusal=true;
+                        }
                     }
+                    if(raccoonError.complete && isRaccoonRestricted200109(statusCode, raccoonError.json, raccoonError.text))
+                        raccoonAccountRefusal=true;
                 } else errBody=readUpstreamError(conn, target, out, maskSession, statusCode);
-                if("raccoon".equals(target.providerId)) out.stopFallback=true;
+                if("raccoon".equals(target.providerId) && !raccoonAccountRefusal) out.stopFallback=true;
                 if("zcode".equals(target.providerId)) {
                     if((statusCode == 401 || statusCode == 403) && target.account != null && ZCodeAuth.hasPatLocation(target.account)) {
                         ZCodeAuth.evictProjectToken(target.account, target.apiKey);
