@@ -205,13 +205,15 @@ def sync_eta_flat(old_sha, new_sha):
         if o is None and p in EF_OUR_DELETED:
             continue            # 我们主动删的，别复活
         if t is None:
-            # 镜像里删了该文件 → 主仓库跟着删（不管主仓库改没改过，镜像为准）
-            if b is not None and o is not None:
+            # 镜像里删了该文件：只有主仓库没改过（o == b）才跟着删；
+            # 主仓库有本地补丁 → 保留，绝不覆盖我们的改动
+            if b is not None and o is not None and o == b:
                 delete_file(p); changed += 1
             continue
         if o is None:
-            # 上游新增 → 收下（我们删过的除外）
-            write_file(p, t); changed += 1
+            # 主仓库没有该文件：上游新增才收下；我们主动删过且上游未变 → 保持删除
+            if b is None or t != b:
+                write_file(p, t); changed += 1
             continue
         if b is None:
             if o != t:
@@ -257,8 +259,8 @@ def sync_all_in(old_sha, new_sha):
         if o is None:
             continue   # 我们删了 → 保持删除
         if t is None:
-            # 镜像删了 → 主仓库跟着删
-            if b is not None and o is not None:
+            # 镜像删了：仅当主仓库没改过（o == b）才跟着删；有本地补丁则保留
+            if b is not None and o is not None and o == b:
                 delete_file(p); changed += 1
             continue
         if b is None:
@@ -332,6 +334,18 @@ def main():
             print("[sync] all-in 首次同步（无基线），跳过合并")
     if new_up != old_up:
         changed += sync_eta_purge(old_up, new_up)
+
+    # 兜底：一次同步要删掉很多文件（典型是镜像被误重建/历史被重写，如把我们的
+    # 分支镜像换成纯上游快照）→ 整批回滚，主仓库一字不动。只同步新增内容。
+    code, out = run("diff", "--name-only", "--diff-filter=D")
+    deleted = [l for l in out.splitlines() if l.strip()]
+    if len(deleted) >= 10:
+        print("[sync] 警告：本次同步会删除 %d 个文件（疑似镜像被重建/历史被重写），已整批回滚，主仓库未改" % len(deleted))
+        for l in deleted[:20]:
+            print("        - %s" % l)
+        run("checkout", "--", ".")
+        run("clean", "-fd", "--", "app", "scripts", "gradle", "docs", ".github")
+        return 0
 
     state.update({"eta-flat": new_ef, "all-in": new_ai, "eta-purge": new_up})
     write_state(state)
